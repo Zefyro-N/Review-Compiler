@@ -1,0 +1,10 @@
+{
+  "title": "线性代数期末题库 · 逐题详解",
+  "mark": "线代",
+  "slug": "线性代数题库",
+  "author": "Zefyro-N",
+  "year": 2026,
+  "content": "23 份期末卷 + 讲义例题 + 课件题",
+  "types": {"judge": "判断题", "choice": "单选题", "fill": "填空题", "big": "计算与证明"},
+  "out": "Release/线性代数题库.html"
+}

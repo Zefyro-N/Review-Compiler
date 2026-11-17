@@ -1,0 +1,168 @@
+# -*- coding: utf-8 -*-
+"""2021-2022 学年第一学期 甲卷(A) —— 据 q_2021-22-1A.txt（题面）与 ans_2021A.txt（答案卷）录入。
+答案以答案卷为准；题面 OCR 缺损处按答案反推并已在步骤内注明；数值均经脚本复核。"""
+
+QS = [
+  # ---------------- 一、判断题 ----------------
+  {"y": "2021-22-1", "paper": "甲A", "t": "judge", "n": 1,
+   "stem": r"含有 $n+1$ 个向量的 $n$ 维向量组一定线性相关。",
+   "opts": [], "ans": r"正确",
+   "steps": r"设 $\alpha_1,\alpha_2,\ldots,\alpha_{n+1}\in\mathbb R^{n}$，以它们为列作 $n\times(n+1)$ 矩阵 $A$。<br><b>第 1 步</b>：齐次方程组 $Ax=0$ 有 $n+1$ 个未知量，而系数矩阵只有 $n$ 行，故 $r(A)\le n\lt n+1$。<br><b>第 2 步</b>：由“有非零解 $\iff r(A)\lt$ 未知量个数”，$Ax=0$ 必有非零解 $(k_1,\ldots,k_{n+1})^{\mathrm T}$，即存在不全为零的系数使 $k_1\alpha_1+\cdots+k_{n+1}\alpha_{n+1}=0$。<br><b>第 3 步</b>：按定义，该向量组线性相关。<br><b>要点</b>：$\mathbb R^{n}$ 中任意 $s\gt n$ 个向量必线性相关，等价说法是“线性无关组所含向量个数不超过 $n$”。<br>（注：原卷本题数字 OCR 缺损，据答案“正确”还原为 $n+1$ 个向量的 $n$ 维组。）",
+   "kp": ["vector-dep", "system-structure"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "judge", "n": 2,
+   "stem": r"若 $A$ 与 $B$ 相似，则 $A$ 与 $B$ 有相同的特征值和特征向量。",
+   "opts": [], "ans": r"错误",
+   "steps": r"<b>特征值相同是对的</b>：设 $P^{-1}AP=B$，则 $\lvert\lambda E-B\rvert=\lvert P^{-1}(\lambda E-A)P\rvert=\lvert\lambda E-A\rvert$，特征多项式相同，故特征值（连同迹、行列式、秩）都相同。<br><b>特征向量一般不同</b>：由 $Ax=\lambda x$ 只能推出 $B(P^{-1}x)=\lambda(P^{-1}x)$，即 $B$ 的对应特征向量是 $P^{-1}x$，通常不等于原来的 $x$。<br><b>反例</b>：$A=\begin{pmatrix}1&0\\0&2\end{pmatrix}$，取 $P=\begin{pmatrix}0&1\\1&0\end{pmatrix}$，则 $B=P^{-1}AP=\begin{pmatrix}2&0\\0&1\end{pmatrix}$，$\lambda=1$ 时 $A$ 的特征向量为 $(0,1)^{\mathrm T}$，$B$ 的为 $(1,0)^{\mathrm T}$，二者不同。<br><b>要点</b>：相似只保证“特征值相同”，特征向量要经 $P^{-1}$ 变换后才能对应。",
+   "kp": ["similar", "eigen-prop"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "judge", "n": 3,
+   "stem": r"$2n$ 阶行列式中若有一列元素的余子式都相等，则这一列元素的代数余子式之和为零。",
+   "opts": [], "ans": r"正确",
+   "steps": r"设该列为第 $j$ 列，且 $M_{1j}=M_{2j}=\cdots=M_{2n,j}=M$。<br><b>第 1 步</b>：由 $A_{ij}=(-1)^{i+j}M_{ij}$ 得 $A_{ij}=(-1)^{i+j}M$，即代数余子式只差符号，正负交替。<br><b>第 2 步</b>：求和 $\sum_{i=1}^{2n}A_{ij}=M\sum_{i=1}^{2n}(-1)^{i+j}=M\big[(-1)^{1+j}+(-1)^{2+j}+\cdots+(-1)^{2n+j}\big]$。<br><b>第 3 步</b>：括号内共 $2n$（偶数）项，$+1$ 与 $-1$ 各 $n$ 个，正负相消为 $0$，故和为零。阶数为偶数正是关键。<br><b>要点</b>：$A_{ij}$ 与 $M_{ij}$ 只差 $(-1)^{i+j}$；偶数阶时同列（同行）代数余子式的符号正负各半。<br>（注：原卷本题结论 OCR 不清（显示作“行列式必为零”），由 $2n$ 阶这一条件及答案“正确”反推为“代数余子式之和为零”。若结论写成“行列式必为零”则不成立，如 $D=\begin{vmatrix}2&1\\1&1\end{vmatrix}$ 中 $M_{11}=M_{21}=1$ 而 $D=1$。）",
+   "kp": ["cofactor-sum", "determinant-prop"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "judge", "n": 4,
+   "stem": r"若 $A$ 是 $3\times5$ 矩阵，则方程组 $Ax=0$ 一定有非零解。",
+   "opts": [], "ans": r"正确",
+   "steps": r"$A$ 是 $3\times5$ 矩阵，未知量个数 $n=5$，而 $r(A)\le\min\{3,5\}=3$。<br><b>第 1 步</b>：齐次方程组基础解系所含向量个数为 $n-r(A)\ge 5-3=2$。<br><b>第 2 步</b>：基础解系非空，说明除零解外还有无穷多解，即一定存在非零解。<br><b>第 3 步</b>：等价地，方程个数 $3$ 少于未知量个数 $5$，系数矩阵的秩必小于未知量个数。<br><b>要点</b>：$Ax=0$ 有非零解 $\iff r(A)\lt n$；当 $m\lt n$ 时一定成立，与具体元素无关。",
+   "kp": ["system-structure", "rank-basic"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "judge", "n": 5,
+   "stem": r"设 $A,B$ 为 $n$ 阶方阵且 $\lvert A\rvert=\lvert B\rvert$，则 $A$ 与 $B$ 等价。",
+   "opts": [], "ans": r"错误",
+   "steps": r"<b>等价</b>指存在可逆矩阵 $P,Q$ 使 $PAQ=B$，其充要条件是 $A,B$ 同型且秩相等（即标准形相同）。<br><b>第 1 步</b>：若 $\lvert A\rvert=\lvert B\rvert\ne0$，则 $A,B$ 都可逆，$r(A)=r(B)=n$，此时确实等价。<br><b>第 2 步</b>：但 $\lvert A\rvert=\lvert B\rvert=0$ 时秩未必相等。反例（$n=2$）：$A=\begin{pmatrix}1&0\\0&0\end{pmatrix}$，$B=O$，有 $\lvert A\rvert=\lvert B\rvert=0$，然而 $r(A)=1\ne0=r(B)$，二者不等价。<br><b>第 3 步</b>：故命题不恒成立，为错误。<br><b>要点</b>：判定等价只看“同型 + 同秩”；$\lvert A\rvert=\lvert B\rvert$ 只能保证 $A,B$ 同为可逆或同为不可逆。<br>（注：原卷此处的符号 OCR 缺损，据答案“错误”还原为 $\lvert A\rvert=\lvert B\rvert$。）",
+   "kp": ["rank-basic", "elementary"]},
+
+  # ---------------- 二、单项选择题 ----------------
+  {"y": "2021-22-1", "paper": "甲A", "t": "choice", "n": 6,
+   "stem": r"设 $A,B$ 为同阶可逆矩阵，$E$ 为单位矩阵，则下列正确的是（　）。",
+   "opts": [r"$(A+B)^{-1}=A^{-1}+B^{-1}$",
+            r"$(AB)^{-1}=B^{-1}A^{-1}$",
+            r"$B^{-1}AB+E=A+E$",
+            r"$\lvert A+B\rvert=\lvert A\rvert+\lvert B\rvert$"],
+   "ans": r"B",
+   "steps": r"<b>B 正确</b>：直接验算 $(AB)(B^{-1}A^{-1})=A(BB^{-1})A^{-1}=AA^{-1}=E$，故 $(AB)^{-1}=B^{-1}A^{-1}$，注意求逆要“反序”。<br><b>A 错</b>：取 $A=B=E$，左边 $(2E)^{-1}=\frac12E$，右边 $A^{-1}+B^{-1}=2E$，不等。<br><b>C 错</b>：$B^{-1}AB$ 与 $A$ 相似但一般不相等。取 $A=\begin{pmatrix}1&0\\0&2\end{pmatrix}$，$B=\begin{pmatrix}1&1\\0&1\end{pmatrix}$，则 $B^{-1}=\begin{pmatrix}1&-1\\0&1\end{pmatrix}$，$B^{-1}AB=\begin{pmatrix}1&-1\\0&2\end{pmatrix}\ne A$。<br><b>D 错</b>：$A=B=E$ 时 $\lvert A+B\rvert=4$，而 $\lvert A\rvert+\lvert B\rvert=2$，不等。<br><b>要点</b>：矩阵没有分式运算法则，$(A+B)^{-1}$ 不能拆开；$(AB)^{-1}=B^{-1}A^{-1}$，$\lvert kA\rvert=k^{n}\lvert A\rvert$。<br>（注：原卷选项 C、D 的符号 OCR 残缺，按答案 B 与常见干扰项还原。）",
+   "kp": ["inverse-matrix", "matrix-op"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "choice", "n": 7,
+   "stem": r"设 $A$ 为 $m\times n$ 矩阵，$R(A)=n-1$，且 $\xi_1,\xi_2$ 是齐次线性方程组 $Ax=0$ 的两个不同的解向量，则 $Ax=0$ 的通解可表为（　）。",
+   "opts": [r"$k\xi_1,\ k\in\mathbb R$",
+            r"$k(\xi_1+\xi_2),\ k\in\mathbb R$",
+            r"$k(\xi_1-\xi_2),\ k\in\mathbb R$",
+            r"以上都正确"],
+   "ans": r"C",
+   "steps": r"<b>第 1 步（定基础解系规模）</b>：$r(A)=n-1$，故基础解系含 $n-r(A)=1$ 个向量，通解形如 $kx_0$，其中 $x_0$ 是任一非零解。<br><b>第 2 步（造非零解）</b>：$A(\xi_1-\xi_2)=A\xi_1-A\xi_2=0-0=0$，故 $\xi_1-\xi_2$ 仍是解；又 $\xi_1\ne\xi_2$，所以 $\xi_1-\xi_2\ne0$，可取作基础解系，通解为 $k(\xi_1-\xi_2)$。<br><b>第 3 步（排除其余）</b>：A 错，若 $\xi_1=0$ 则 $k\xi_1$ 只给出零解；B 错，若 $\xi_2=-\xi_1$（均非零）则 $\xi_1+\xi_2=0$，同样不能表示全部解；故 D 也不成立。<br><b>要点</b>：齐次方程组的两个解之差仍是解；通解必须由一个非零解张成，答题要检查所给向量是否必为非零。",
+   "kp": ["system-structure", "rank-basic"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "choice", "n": 8,
+   "stem": r"设向量组 $\alpha,\beta,\gamma$ 线性无关，$\alpha,\beta,\delta$ 线性相关，则（　）。",
+   "opts": [r"$\delta$ 必可由 $\alpha,\beta,\gamma$ 线性表示",
+            r"$\beta$ 必不可由 $\alpha,\gamma,\delta$ 线性表示",
+            r"$\alpha$ 必可由 $\beta,\gamma,\delta$ 线性表示",
+            r"$\delta$ 必不可由 $\alpha,\beta,\gamma$ 线性表示"],
+   "ans": r"A",
+   "steps": r"<b>第 1 步</b>：整体无关则部分组无关，故 $\alpha,\beta$ 线性无关。<br><b>第 2 步</b>：$\alpha,\beta,\delta$ 相关，存在不全为零的 $k_1,k_2,k_3$ 使 $k_1\alpha+k_2\beta+k_3\delta=0$；若 $k_3=0$ 则 $k_1\alpha+k_2\beta=0$ 与 $\alpha,\beta$ 无关矛盾，故 $k_3\ne0$。<br><b>第 3 步</b>：解得 $\delta=-\frac{k_1}{k_3}\alpha-\frac{k_2}{k_3}\beta$，即 $\delta$ 可由 $\alpha,\beta$（从而可由 $\alpha,\beta,\gamma$）线性表示，A 正确、D 错误。<br><b>B 错</b>：当 $\delta=k\alpha+l\beta$ 且 $l\ne0$ 时，$\beta=\frac1l(\delta-k\alpha)$，可由 $\alpha,\gamma,\delta$ 表示。<br><b>C 错</b>：当 $\delta=l\beta$（即 $k=0,\ l\ne0$）时，$\beta,\gamma,\delta$ 都落在 $\mathrm{span}\{\beta,\gamma\}$ 内，而 $\alpha$ 不在其中，故 $\alpha$ 不能由它们表示。<br><b>要点</b>：相关组中“谁的系数不为零，谁就能被其余向量表示”，不能想当然地认为任意一个都能被表示。",
+   "kp": ["vector-dep", "vector-represent"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "choice", "n": 9,
+   "stem": r"在 $\mathbb R^{n}$ 的如下子集中，是 $\mathbb R^{n}$ 的子空间的为（　）。",
+   "opts": [r"$V_1=\{(x_1,x_2,\ldots,x_n)\mid x_1+x_2+\cdots+x_n=1,\ x_i\in\mathbb R\}$",
+            r"$V_2=\{(x_1,x_2,\ldots,x_n)\mid x_1+x_2+\cdots+x_n=0,\ x_i\in\mathbb R\}$",
+            r"$V_3=\{(x_1,x_2,\ldots,x_n)\mid x_1^{2}+x_2^{2}+\cdots+x_n^{2}=1,\ x_i\in\mathbb R\}$",
+            r"$V_4=\{(x_1,x_2,\ldots,x_n)\mid x_1x_2\cdots x_n=0,\ x_i\in\mathbb R\}$"],
+   "ans": r"B",
+   "steps": r"子空间需满足：非空（含零向量）、对加法封闭、对数乘封闭。<br><b>$V_1$</b>：零向量不满足 $0+\cdots+0=1$，不含零向量，不是子空间（它是“仿射”超平面）。<br><b>$V_2$</b>：它是齐次线性方程组 $x_1+\cdots+x_n=0$ 的解集，若 $\alpha,\beta\in V_2$ 则各分量和分别为 $0$，于是 $\alpha+\beta$、$k\alpha$ 的分量和仍为 $0$，三条全满足，是子空间（即解空间，维数 $n-1$）。<br><b>$V_3$</b>：不含零向量；且不封闭，如 $n=2$ 时 $(1,0),(0,1)\in V_3$，但 $(1,0)+(0,1)=(1,1)\notin V_3$。<br><b>$V_4$</b>：不封闭，$n=2$ 时 $(1,0),(0,1)\in V_4$，而 $(1,1)\notin V_4$。<br><b>要点</b>：齐次线性方程组的解集必是子空间；带非零常数项或含平方、乘积等非线性条件的集合一般不是。",
+   "kp": ["vector-space", "system-structure"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "choice", "n": 10,
+   "stem": r"已知三阶方阵 $A$ 的特征值为 $1,-1,2$，则只有零解的方程是（　）。",
+   "opts": [r"$(A+E)x=0$", r"$(A-E)x=0$", r"$(A+2E)x=0$", r"$(A-2E)x=0$"],
+   "ans": r"C",
+   "steps": r"<b>第 1 步（判据）</b>：$Bx=0$ 只有零解 $\iff\lvert B\rvert\ne0$。这里 $B=A+kE$，而 $A+kE$ 的特征值为 $1+k,\ -1+k,\ 2+k$，$\lvert A+kE\rvert$ 等于三特征值之积。<br><b>第 2 步（逐项代入）</b>：A 中 $k=1$，特征值 $2,0,3$，乘积 $0$，有非零解；B 中 $k=-1$，特征值 $0,-2,1$，乘积 $0$；C 中 $k=2$，特征值 $3,1,4$，乘积 $12\ne0$，只有零解 ✓；D 中 $k=-2$，特征值 $-1,-3,0$，乘积 $0$。<br><b>第 3 步（结论）</b>：只有 C 的系数行列式非零。<br><b>要点</b>：$\lvert A+kE\rvert=0\iff -k$ 是 $A$ 的特征值，即“把 $A$ 的特征值逐个平移后判零”。",
+   "kp": ["eigenvalue", "eigen-prop"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "choice", "n": 11,
+   "stem": r"设 $A$ 是 $3$ 阶方阵，将 $A$ 的第 $1$ 列与第 $2$ 列交换得 $B$，再把 $B$ 的第 $2$ 列加到第 $3$ 列得 $C$，则满足 $AQ=C$ 的可逆矩阵 $Q$ 为（　）。",
+   "opts": [r"$\begin{pmatrix}0&1&0\\1&0&0\\1&0&1\end{pmatrix}$",
+            r"$\begin{pmatrix}0&1&0\\1&0&1\\0&0&1\end{pmatrix}$",
+            r"$\begin{pmatrix}0&1&0\\1&0&0\\0&1&1\end{pmatrix}$",
+            r"$\begin{pmatrix}0&1&1\\1&0&0\\0&0&1\end{pmatrix}$"],
+   "ans": r"D",
+   "steps": r"<b>第 1 步</b>：对 $A$ 作列变换相当于右乘初等矩阵。交换第 $1$、$2$ 列：$B=AP_1$，$P_1=\begin{pmatrix}0&1&0\\1&0&0\\0&0&1\end{pmatrix}$（即把 $E$ 的 $1,2$ 列交换）。<br><b>第 2 步</b>：把第 $2$ 列加到第 $3$ 列：$C=BP_2$，$P_2=\begin{pmatrix}1&0&0\\0&1&1\\0&0&1\end{pmatrix}$（把 $E$ 的第 $2$ 列加到第 $3$ 列）。<br><b>第 3 步</b>：故 $C=A(P_1P_2)$，$Q=P_1P_2$。按行计算：第 $1$ 行取 $P_2$ 的第 $2$ 行 $(0,1,1)$，第 $2$ 行取 $P_2$ 的第 $1$ 行 $(1,0,0)$，第 $3$ 行取 $P_2$ 的第 $3$ 行 $(0,0,1)$，得 $Q=\begin{pmatrix}0&1&1\\1&0&0\\0&0&1\end{pmatrix}$，即 D。<br><b>第 4 步（验算）</b>：$Q$ 的第 $1$ 列 $(0,1,0)^{\mathrm T}$ 取 $A$ 的第 $2$ 列、第 $2$ 列 $(1,0,0)^{\mathrm T}$ 取 $A$ 的第 $1$ 列、第 $3$ 列 $(1,0,1)^{\mathrm T}$ 取第 $1$ 列加第 $3$ 列，正好是“先换列、再把第 $2$ 列加到第 $3$ 列”。<br><b>要点</b>：列变换右乘、行变换左乘；多个列变换按先后顺序从左到右写，$C=AP_1P_2$，不要颠倒次序。",
+   "kp": ["elementary", "matrix-op"]},
+
+  # ---------------- 三、填空题 ----------------
+  {"y": "2021-22-1", "paper": "甲A", "t": "fill", "n": 12,
+   "stem": r"设 $\alpha,\beta,\gamma$ 为三维列向量，记矩阵 $A=(\alpha,\beta,\gamma)$，且 $\lvert A\rvert=3$。若 $B=(\alpha+\beta,\ \beta+\gamma,\ \gamma+\alpha)$，则 $\lvert B\rvert=$ ______。",
+   "opts": [], "ans": r"$6$",
+   "steps": r"<b>第 1 步（把 $B$ 写成 $A$ 乘矩阵）</b>：$B$ 的第 $1$ 列 $\alpha+\beta$ 的系数向量为 $(1,1,0)^{\mathrm T}$，第 $2$ 列为 $(0,1,1)^{\mathrm T}$，第 $3$ 列为 $(1,0,1)^{\mathrm T}$，故 $B=AM$，$M=\begin{pmatrix}1&0&1\\1&1&0\\0&1&1\end{pmatrix}$。<br><b>第 2 步（算 $\lvert M\rvert$）</b>：按第 $1$ 行展开，$\lvert M\rvert=1\cdot(1\cdot1-0\cdot1)-0\cdot(\cdots)+1\cdot(1\cdot1-1\cdot0)=1+1=2$。<br><b>第 3 步</b>：$\lvert B\rvert=\lvert A\rvert\cdot\lvert M\rvert=3\times2=6$。<br><b>要点</b>：凡“向量组的线性组合”形式的行列式，一律先写成“原矩阵右乘系数矩阵”，再用 $\lvert AM\rvert=\lvert A\rvert\lvert M\rvert$；系数矩阵的列就是新向量在原基下的坐标。",
+   "kp": ["determinant-prop", "vector-represent"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "fill", "n": 13,
+   "stem": r"设向量组 $\alpha_1,\alpha_2,\alpha_3$ 线性无关，则向量组 $\alpha_1+\alpha_2,\ \alpha_2+\alpha_3,\ \alpha_3-\alpha_1$ 线性 ______（填“相关”或“无关”）。",
+   "opts": [], "ans": r"相关",
+   "steps": r"<b>第 1 步（直接找关系）</b>：试验算 $(\alpha_1+\alpha_2)-(\alpha_2+\alpha_3)+(\alpha_3-\alpha_1)$，展开为 $\alpha_1+\alpha_2-\alpha_2-\alpha_3+\alpha_3-\alpha_1=0$。<br><b>第 2 步</b>：上式说明存在不全为零的系数 $(1,-1,1)$ 使新向量组的线性组合等于零向量，按定义新向量组线性相关。<br><b>第 3 步（矩阵判据验证）</b>：若令 $k_1(\alpha_1+\alpha_2)+k_2(\alpha_2+\alpha_3)+k_3(\alpha_3-\alpha_1)=0$，整理得 $(k_1-k_3)\alpha_1+(k_1+k_2)\alpha_2+(k_2+k_3)\alpha_3=0$；因 $\alpha_1,\alpha_2,\alpha_3$ 无关，得 $k_1-k_3=0,\ k_1+k_2=0,\ k_2+k_3=0$，其系数行列式 $\begin{vmatrix}1&0&-1\\1&1&0\\0&1&1\end{vmatrix}=1-1=0$，有非零解 $(1,-1,1)$，故相关。<br><b>要点</b>：新组 $=(\alpha_1,\alpha_2,\alpha_3)C$，新组无关 $\iff\lvert C\rvert\ne0$；本题 $\lvert C\rvert=0$，所以必相关。",
+   "kp": ["vector-dep", "vector-represent"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "fill", "n": 14,
+   "stem": r"已知矩阵 $A=\begin{pmatrix}1&2&-2\\4&t&3\\3&-1&1\end{pmatrix}$，$B$ 为 $3$ 阶非零矩阵，且 $AB=O$，则 $t=$ ______。",
+   "opts": [], "ans": r"$-3$",
+   "steps": r"<b>第 1 步（把条件翻译成秩）</b>：$AB=O$ 且 $B\ne O$，故 $B$ 的某个列向量非零且是 $Ax=0$ 的解，即 $Ax=0$ 有非零解，于是 $r(A)\lt3$，$\lvert A\rvert=0$。<br><b>第 2 步（算行列式）</b>：按第 $1$ 行展开<br>$\lvert A\rvert=1\cdot(t\cdot1+3)-2\cdot(4\cdot1-3\cdot3)+(-2)\cdot(4\cdot(-1)-t\cdot3)=(t+3)+10+(8+6t)=7t+21$。<br><b>第 3 步（解出 $t$）</b>：$7t+21=0\Rightarrow t=-3$。<br><b>第 4 步（反向验证）</b>：$t=-3$ 时 $r_2-4r_1=(0,-11,11)$，$r_3-3r_1=(0,-7,7)$，$r(A)=2$，解空间为一维，非零解如 $(0,1,1)^{\mathrm T}$；取 $B$ 的各列都为此向量即可得非零的 $B$，条件确实满足。<br><b>要点</b>：$AB=O$ 常用来“卡秩”：$B\ne O\Rightarrow r(A)\lt n$；也可用 $r(A)+r(B)\le n$ 说明秩下降。",
+   "kp": ["rank-ineq", "determinant-calc"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "fill", "n": 15,
+   "stem": r"设 $A,B$ 是 $3$ 阶方阵，已知 $\lvert A\rvert=-1$，$\lvert B\rvert=2$，则 $\begin{vmatrix}2A&A\\O&-B\end{vmatrix}=$ ______。",
+   "opts": [], "ans": r"$16$",
+   "steps": r"<b>第 1 步（认结构）</b>：这是分块上三角矩阵 $\begin{pmatrix}2A&A\\O&-B\end{pmatrix}$，其行列式等于两个对角块行列式之积，即 $\lvert 2A\rvert\cdot\lvert -B\rvert$。<br><b>第 2 步（数乘矩阵）</b>：$2A$ 是 $3$ 阶矩阵的数乘，$\lvert 2A\rvert=2^{3}\lvert A\rvert=8\times(-1)=-8$。<br><b>第 3 步（负号也要按阶数提）</b>：$\lvert -B\rvert=(-1)^{3}\lvert B\rvert=-2$。<br><b>第 4 步</b>：相乘得 $(-8)\times(-2)=16$。<br><b>要点</b>：分块三角行列式 $=$ 对角块行列式之积（对角块必须方阵）；$\lvert kA\rvert=k^{n}\lvert A\rvert$，两处符号都不能漏。",
+   "kp": ["block-matrix", "determinant-prop"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "fill", "n": 16,
+   "stem": r"设 $3$ 阶方阵 $A$ 的所有元素都为 $3$，则 $A$ 的非零特征值为 ______。",
+   "opts": [], "ans": r"$9$",
+   "steps": r"<b>第 1 步（写出分解式）</b>：$A=3J$，其中 $J$ 为元素全为 $1$ 的 $3$ 阶矩阵；记 $e=(1,1,1)^{\mathrm T}$，则 $J=ee^{\mathrm T}$，$A=3ee^{\mathrm T}$。<br><b>第 2 步（找特征向量）</b>：$Ae=3e(e^{\mathrm T}e)=3\cdot3e=9e$，故 $\lambda=9$ 是特征值，特征向量可取 $e$。<br><b>第 3 步（其余特征值）</b>：若 $x\perp e$（即 $x_1+x_2+x_3=0$），则 $Ax=3e(e^{\mathrm T}x)=0$，这样的 $x$ 有 $2$ 维，故 $0$ 是二重特征值。<br><b>第 4 步</b>：特征值为 $9,0,0$，非零特征值为 $9$（也可由 $r(A)=1$ 与 $\mathrm{tr}A=9$ 直接得到）。<br><b>要点</b>：秩 $1$ 矩阵 $\alpha\beta^{\mathrm T}$ 的特征值为 $\beta^{\mathrm T}\alpha$ 与 $0$（$n-1$ 重）；“全同元素”矩阵都可用 $ee^{\mathrm T}$ 处理。",
+   "kp": ["eigenvalue", "rank-basic"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "fill", "n": 17,
+   "stem": r"已知 $3$ 阶方阵 $A$ 满足 $\lvert A\rvert=3$，$A^{*}$ 为 $A$ 的伴随矩阵，则 $\lvert(3A)^{-1}-A^{*}\rvert=$ ______。",
+   "opts": [], "ans": r"$-\dfrac{512}{81}$",
+   "steps": r"<b>第 1 步（统一成 $A^{-1}$）</b>：由 $AA^{*}=\lvert A\rvert E$ 得 $A^{*}=\lvert A\rvert A^{-1}=3A^{-1}$。<br><b>第 2 步</b>：$(3A)^{-1}=\dfrac13A^{-1}$。<br><b>第 3 步（合并同类项）</b>：$(3A)^{-1}-A^{*}=\dfrac13A^{-1}-3A^{-1}=-\dfrac83A^{-1}$。<br><b>第 4 步（取行列式）</b>：$\left\lvert-\dfrac83A^{-1}\right\rvert=\left(-\dfrac83\right)^{3}\lvert A^{-1}\rvert=-\dfrac{512}{27}\cdot\dfrac13=-\dfrac{512}{81}$。<br><b>要点</b>：$A^{*}=\lvert A\rvert A^{-1}$ 与 $AA^{*}=\lvert A\rvert E$ 是伴随矩阵的两把钥匙；数乘矩阵提行列式要按阶数乘幂（$3$ 阶即立方的负号来源）。",
+   "kp": ["adjugate", "determinant-prop"]},
+
+  # ---------------- 四、计算与证明题 ----------------
+  {"y": "2021-22-1", "paper": "甲A", "t": "big", "n": 18,
+   "stem": r"（8 分）设行列式 $D=\begin{vmatrix}3&0&4&0\\2&2&2&2\\0&-7&0&0\\5&3&-2&2\end{vmatrix}$，$A_{ij},M_{ij}$ 分别表示行列式 $D$ 中元素 $a_{ij}$ 的代数余子式和余子式。求（1）$A_{41}+A_{42}+A_{43}+A_{44}$；（2）$M_{41}+M_{42}+M_{43}+M_{44}$。",
+   "opts": [], "ans": r"(1) $0$；(2) $-28$",
+   "steps": r"<b>第 1 步（换行技巧）</b>：$\sum_j c_jA_{4j}$ 恒等于“把 $D$ 的第 $4$ 行换成 $(c_1,c_2,c_3,c_4)$ 所得行列式”。<br><b>第 2 步（算 (1)）</b>：取 $c_j=1$，<br>$\sum_j A_{4j}=\begin{vmatrix}3&0&4&0\\2&2&2&2\\0&-7&0&0\\1&1&1&1\end{vmatrix}=0$，因为第 $2$ 行 $(2,2,2,2)$ 是第 $4$ 行 $(1,1,1,1)$ 的 $2$ 倍，两行成比例，行列式为 $0$。<br><b>第 3 步（余子式转代数余子式）</b>：$A_{4j}=(-1)^{4+j}M_{4j}$，即 $-A_{41}=M_{41},\ A_{42}=M_{42},\ -A_{43}=M_{43},\ A_{44}=M_{44}$，故 $\sum_j M_{4j}=-A_{41}+A_{42}-A_{43}+A_{44}$，等于把第 $4$ 行换成 $(-1,1,-1,1)$ 的行列式。<br><b>第 4 步（计算 (2)）</b>：$\begin{vmatrix}3&0&4&0\\2&2&2&2\\0&-7&0&0\\-1&1&-1&1\end{vmatrix}$，按第 $3$ 行 $(0,-7,0,0)$ 展开，符号 $(-1)^{3+2}=-1$：$=(-7)\cdot(-1)\cdot\begin{vmatrix}3&4&0\\2&2&2\\-1&-1&1\end{vmatrix}=7\,(3\cdot4-4\cdot4)=7\times(-4)=-28$。<br><b>要点</b>：代数余子式之和用“换行”技巧最快；余子式之和必须先乘 $(-1)^{i+j}$ 化为代数余子式，本题 $(-1)^{4+j}$ 依次为 $-1,+1,-1,+1$。",
+   "kp": ["cofactor-sum", "determinant-calc"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "big", "n": 19,
+   "stem": r"（8 分）设 $A=\begin{pmatrix}1&-3&0\\2&1&0\\0&0&2\end{pmatrix}$，矩阵 $B$ 满足方程 $AB=A+B$，求矩阵 $B$。",
+   "opts": [], "ans": r"$B=\begin{pmatrix}1&\frac12&0\\[2pt]-\frac13&1&0\\[2pt]0&0&2\end{pmatrix}$",
+   "steps": r"<b>第 1 步（化简方程）</b>：$AB=A+B\Rightarrow AB-B=A\Rightarrow (A-E)B=A$（注意 $B$ 在右，只能左乘逆）。<br><b>第 2 步（判可逆）</b>：$A-E=\begin{pmatrix}0&-3&0\\2&0&0\\0&0&1\end{pmatrix}$，按第 $3$ 行展开 $\lvert A-E\rvert=1\cdot\begin{vmatrix}0&-3\\2&0\end{vmatrix}=1\cdot\big(0\cdot0-(-3)\cdot2\big)=6\ne0$，故可逆，$B=(A-E)^{-1}A$。<br><b>第 3 步（求逆）</b>：对 $(A-E\mid E)$ 作行变换：交换第 $1,2$ 行得 $(2,0,0\mid0,1,0)$ 与 $(0,-3,0\mid1,0,0)$；再第 $1$ 行乘 $\frac12$、第 $2$ 行乘 $-\frac13$，得<br>$(A-E)^{-1}=\begin{pmatrix}0&\frac12&0\\-\frac13&0&0\\0&0&1\end{pmatrix}$。<br><b>第 4 步（相乘）</b>：$B=(A-E)^{-1}A$，第 $1$ 行 $(0,\frac12,0)$ 取 $A$ 的第 $2$ 行的一半，第 $2$ 行 $(-\frac13,0,0)$ 取 $A$ 的第 $1$ 行的 $-\frac13$，第 $3$ 行取 $A$ 的第 $3$ 行：$B=\begin{pmatrix}1&\frac12&0\\-\frac13&1&0\\0&0&2\end{pmatrix}$。<br><b>第 5 步（验算）</b>：$AB=\begin{pmatrix}2&-\frac52&0\\ \frac53&2&0\\0&0&4\end{pmatrix}=A+B$ ✓。<br><b>要点</b>：矩阵方程先去括号、移项、提取公因式（注意左右位置），再左乘（右乘）逆矩阵；结果一定代回原方程验算。<br>（注：答案卷中 $B$ 的矩阵 OCR 残缺，已按 $AB=A+B$ 复算确认。）",
+   "kp": ["inverse-matrix", "matrix-op"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "big", "n": 20,
+   "stem": r"（8 分）求向量组 $\beta_1=(1,2,3,1)^{\mathrm T}$，$\beta_2=(0,1,2,-2)^{\mathrm T}$，$\beta_3=(2,1,0,8)^{\mathrm T}$ 的秩及所有极大无关组，并把其余向量用某个极大无关组线性表示。",
+   "opts": [], "ans": r"$R=2$；极大无关组为 $\beta_1,\beta_2$，$\beta_2,\beta_3$，$\beta_1,\beta_3$；$\beta_3=2\beta_1-3\beta_2$，$\beta_1=\frac32\beta_2+\frac12\beta_3$，$\beta_2=\frac23\beta_1-\frac13\beta_3$",
+   "steps": r"<b>第 1 步（按列摆矩阵）</b>：$(\beta_1,\beta_2,\beta_3)=\begin{pmatrix}1&0&2\\2&1&1\\3&2&0\\1&-2&8\end{pmatrix}$，只能作行变换。<br><b>第 2 步（行变换）</b>：$r_2-2r_1,\ r_3-3r_1,\ r_4-r_1$ 得 $\begin{pmatrix}1&0&2\\0&1&-3\\0&2&-6\\0&-2&6\end{pmatrix}$；再 $r_3-2r_2,\ r_4+2r_2$ 得 $\begin{pmatrix}1&0&2\\0&1&-3\\0&0&0\\0&0&0\end{pmatrix}$。<br><b>第 3 步（读秩）</b>：非零行 $2$ 行，故 $R(\beta_1,\beta_2,\beta_3)=2$。<br><b>第 4 步（极大无关组）</b>：主元在第 $1,2$ 列，故 $\beta_1,\beta_2$ 线性无关，是极大无关组；又三向量两两不成比例，任取两个都无关，所以 $\beta_1,\beta_2$、$\beta_2,\beta_3$、$\beta_1,\beta_3$ 都是极大无关组。<br><b>第 5 步（线性表示）</b>：第 $3$ 列为 $(2,-3,0,0)^{\mathrm T}$，故 $\beta_3=2\beta_1-3\beta_2$；由它解出 $\beta_1=\frac32\beta_2+\frac12\beta_3$，$\beta_2=\frac23\beta_1-\frac13\beta_3$。<br><b>第 6 步（验算）</b>：$2(1,2,3,1)^{\mathrm T}-3(0,1,2,-2)^{\mathrm T}=(2,1,0,8)^{\mathrm T}=\beta_3$ ✓。<br><b>要点</b>：向量必须按列摆放，只能做行变换（列变换会破坏列间的线性关系）；化行最简形后，非主元列的数就是表示系数。",
+   "kp": ["vector-max", "vector-represent", "rank-basic"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "big", "n": 21,
+   "stem": r"（12 分）设矩阵 $A=\begin{pmatrix}1&2&-3\\-1&4&-3\\1&a&5\end{pmatrix}$ 的特征方程有一个二重特征值 $2$。（1）求 $a$；（2）判断 $A$ 能否相似对角化，若能，求可逆矩阵 $P$，使 $P^{-1}AP=\Lambda$。",
+   "opts": [], "ans": r"(1) $a=-2$；（2）能对角化，取 $P=\begin{pmatrix}2&-3&-1\\1&0&-1\\0&1&1\end{pmatrix}$，则 $P^{-1}AP=\mathrm{diag}(2,2,6)$",
+   "steps": r"<b>第 1 步（特征多项式）</b>：$\lvert\lambda E-A\rvert=\begin{vmatrix}\lambda-1&-2&3\\1&\lambda-4&3\\-1&-a&\lambda-5\end{vmatrix}=(\lambda-2)(\lambda^{2}-8\lambda+18+3a)$。<br><b>第 2 步（定 $a$）</b>：$\lambda=2$ 是二重根，故 $2$ 必须是 $\lambda^{2}-8\lambda+18+3a$ 的根：$4-16+18+3a=0$，得 $a=-2$。<br><b>第 3 步（求全部特征值）</b>：此时多项式为 $(\lambda-2)(\lambda^{2}-8\lambda+12)=(\lambda-2)^{2}(\lambda-6)$，特征值 $2,2,6$。<br><b>第 4 步（$\lambda=2$）</b>：$2E-A=\begin{pmatrix}1&-2&3\\1&-2&3\\-1&2&-3\end{pmatrix}\to\begin{pmatrix}1&-2&3\\0&0&0\\0&0&0\end{pmatrix}$，$x_1=2x_2-3x_3$，基础解系 $p_1=(2,1,0)^{\mathrm T},\ p_2=(-3,0,1)^{\mathrm T}$，几何重数 $2$ 等于代数重数。<br><b>第 5 步（$\lambda=6$）</b>：$6E-A=\begin{pmatrix}5&-2&3\\1&2&3\\-1&2&1\end{pmatrix}\to\begin{pmatrix}1&0&1\\0&1&1\\0&0&0\end{pmatrix}$，$x_1=-x_3,\ x_2=-x_3$，$p_3=(-1,-1,1)^{\mathrm T}$。<br><b>第 6 步（结论）</b>：共有 $3$ 个线性无关的特征向量，故 $A$ 可对角化。取 $P=(p_1,p_2,p_3)=\begin{pmatrix}2&-3&-1\\1&0&-1\\0&1&1\end{pmatrix}$（$\lvert P\rvert=4\ne0$），则 $P^{-1}AP=\mathrm{diag}(2,2,6)$。<br><b>要点</b>：二重特征值能对角化 $\iff n-r(\lambda_0E-A)$ 等于其代数重数；$P$ 的列与 $\Lambda$ 对角元必须一一对应。<br>（注：答案卷把 $p_2$ 记为 $(0,0,1)^{\mathrm T}$，但 $A(0,0,1)^{\mathrm T}=(-3,-3,5)^{\mathrm T}\ne2(0,0,1)^{\mathrm T}$，故按 $Ap=\lambda p$ 更正为 $(-3,0,1)^{\mathrm T}$，仍得 $\mathrm{diag}(2,2,6)$。）",
+   "kp": ["eigenvalue", "diagonalize"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "big", "n": 22,
+   "stem": r"（10 分）设 $A=\begin{pmatrix}1&a&0&0\\0&1&a&0\\0&0&1&a\\a&0&0&1\end{pmatrix}$，$b=(1,-1,0,0)^{\mathrm T}$，已知线性方程组 $Ax=b$ 有无穷多解，求 $a$ 的值及其通解。",
+   "opts": [], "ans": r"$a=-1$；通解为 $x=k(1,1,1,1)^{\mathrm T}+(0,-1,0,0)^{\mathrm T}$，$k\in\mathbb R$",
+   "steps": r"<b>第 1 步（写增广矩阵）</b>：$(A\mid b)=\begin{pmatrix}1&a&0&0&1\\0&1&a&0&-1\\0&0&1&a&0\\a&0&0&1&0\end{pmatrix}$。<br><b>第 2 步（消元）</b>：$r_4-a r_1$，再依次用第 $2,3$ 行消去第 $4$ 行的第 $2,3$ 列元素，得 $\begin{pmatrix}1&a&0&0&1\\0&1&a&0&-1\\0&0&1&a&0\\0&0&0&1-a^{4}&-a-a^{2}\end{pmatrix}$。<br><b>第 3 步（无穷多解的条件）</b>：$Ax=b$ 有无穷多解 $\iff r(A)=r(A\mid b)\lt4$，故需 $1-a^{4}=0$ 且 $-a-a^{2}=0$。由前者 $a=\pm1$；检验 $a=1$ 时 $-a-a^{2}=-2\ne0$（无解，舍去），故 $a=-1$。<br><b>第 4 步（回代）</b>：$a=-1$ 时增广矩阵化为行最简形 $\begin{pmatrix}1&0&0&-1&0\\0&1&0&-1&-1\\0&0&1&-1&0\\0&0&0&0&0\end{pmatrix}$，同解方程组为 $x_1=x_4,\ x_2=x_4-1,\ x_3=x_4$。<br><b>第 5 步（写通解）</b>：令 $x_4=k$，得 $x=k(1,1,1,1)^{\mathrm T}+(0,-1,0,0)^{\mathrm T}$。<br><b>第 6 步（验算）</b>：取 $k=0$ 代入得 $Ax=(1,-1,0,0)^{\mathrm T}=b$ ✓；且 $A(1,1,1,1)^{\mathrm T}=0$ ✓。<br><b>要点</b>：无穷多解必须“系数矩阵与增广矩阵秩相等且小于 $n$”，两个条件要同时满足，别漏掉增广列也为零这一步。",
+   "kp": ["system-param", "system-solve", "param-vector"]},
+
+  {"y": "2021-22-1", "paper": "甲A", "t": "big", "n": 23,
+   "stem": r"（8 分）设 $n$ 阶矩阵 $A,B$ 满足 $A+B=AB$，证明：（1）$A-E$ 是可逆矩阵，并求其逆；（2）$AB=BA$。",
+   "opts": [], "ans": r"(1) $(A-E)^{-1}=B-E$；(2) 见证明",
+   "steps": r"<b>第 1 步（配凑成乘积等于 $E$）</b>：由 $A+B=AB$ 得 $AB-A-B=O$，两边加 $E$：$AB-A-B+E=E$，左边恰好分解为 $(A-E)(B-E)$，故 $(A-E)(B-E)=E$。<br><b>第 2 步（用“$XY=E\Rightarrow$ 可逆”）</b>：$A-E$ 与 $B-E$ 都是 $n$ 阶方阵且乘积为 $E$，故 $A-E$ 可逆，且 $(A-E)^{-1}=B-E$，同时 $B-E$ 也可逆，$(B-E)^{-1}=A-E$。<br><b>第 3 步（补充 $YX=E$）</b>：对同阶方阵，$XY=E$ 蕴含 $YX=E$，即 $(B-E)(A-E)=E$，于是 $BA-B-A+E=E$。<br><b>第 4 步（比较两式）</b>：由 $(A-E)(B-E)=E$ 展开得 $AB-A-B+E=E$，由 $(B-E)(A-E)=E$ 展开得 $BA-A-B+E=E$，两式相减得 $AB=BA$。<br><b>要点</b>：证“$X$ 可逆”的标准套路是把已知等式凑成 $XY=E$（常数项补 $E$）；再由“同阶方阵乘积为 $E$ 则互为逆”得到交换律，从而推出 $AB=BA$。",
+   "kp": ["proof-invertible", "matrix-op"]},
+]

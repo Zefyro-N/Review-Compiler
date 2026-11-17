@@ -1,0 +1,379 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Review-Compiler 通用构建器
+------------------------------------------------------------------
+把「科目目录」里的题目数据 + 知识点 + 名词表 + 模板 + KaTeX
+编译成一个自包含的单文件离线 HTML（无外部请求、无 CDN、双击即用）。
+
+用法：
+    python build.py                    # 编译当前目录
+    python build.py <科目目录>          # 编译指定目录
+    python build.py <科目目录> --watch  # 预留（未实现，保持简单）
+
+科目目录结构（只有 config.json 和 bank/ 是必需的）：
+    <科目目录>/
+      config.json          # 标题、作者、输出路径等
+      bank/b*.py           # 题目数据模块，每个导出 QS = [ {...}, ... ]
+      data_kp.py           # 知识点：KPS = [ {...}, ... ]
+      terms.py             # 名词表（可选）：TERMS = [ {...}, ... ]
+      steps_override.json  # 详解覆盖（可选）：{ "题目id": "新 steps" }
+      template.html        # 自定义模板（可选，默认用本 skill 自带的）
+
+作者：Zefyro-N · MIT
+"""
+import base64
+import glob
+import importlib.util
+import json
+import os
+import re
+import sys
+from collections import Counter, defaultdict
+
+HERE = os.path.dirname(os.path.abspath(__file__))          # skill/assets
+
+
+# ----------------------------------------------------------------- 配置
+def find_katex(cfg, subject_dir):
+    """按优先级找 KaTeX dist 目录"""
+    cands = []
+    if cfg.get("katex"):
+        cands.append(cfg["katex"])
+    if os.environ.get("KATEX_DIST"):
+        cands.append(os.environ["KATEX_DIST"])
+    cands += [
+        os.path.join(HERE, "katex", "dist"),                       # skill 自带
+        os.path.join(subject_dir, "katex", "package", "dist"),
+        os.path.join(subject_dir, "..", "katex", "package", "dist"),
+        os.path.join(subject_dir, "..", "..", "katex", "package", "dist"),
+    ]
+    for c in cands:
+        if c and os.path.isfile(os.path.join(c, "katex.min.css")):
+            return os.path.abspath(c)
+    sys.exit("!! 找不到 KaTeX dist：请在 config.json 写 \"katex\": \"<...>/dist\"，"
+             "或把 katex 包放到科目目录的 ../katex/package/dist")
+
+
+def load_cfg(subject_dir):
+    path = os.path.join(subject_dir, "config.json")
+    if not os.path.isfile(path):
+        sys.exit("!! 缺少 config.json：%s\n   先运行 new_subject.py 生成骨架" % path)
+    with open(path, encoding="utf-8") as f:
+        cfg = json.load(f)
+    cfg.setdefault("author", "")          # 由使用者自己在 config.json 里填，工具不替别人署名
+    cfg.setdefault("year", 2026)
+    cfg.setdefault("title", "复习题库")
+    cfg.setdefault("mark", "题库")
+    cfg.setdefault("slug", "题库")
+    cfg.setdefault("content", "")
+    return cfg
+
+
+# ----------------------------------------------------------------- 装载数据
+def load(path, name):
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def load_questions(bank_dir):
+    qs, files = [], []
+    for f in sorted(glob.glob(os.path.join(bank_dir, "b*.py"))):
+        try:
+            mod = load(f, "bank_" + os.path.basename(f)[:-3])
+            part = getattr(mod, "QS", [])
+            qs.extend(part)
+            files.append((os.path.basename(f), len(part)))
+        except Exception as e:                                   # noqa: BLE001
+            print("!! 加载失败 %s: %s" % (f, e))
+    return qs, files
+
+
+# ----------------------------------------------------------------- 文本处理
+def norm_id(s, i):
+    """稳定 id：年份-卷别-题型缩写+题号（不含空格）"""
+    base = "%s-%s-%s%d" % (s.get("y", "?"), s.get("paper", ""), s.get("t", "?")[0], s.get("n", i))
+    return re.sub(r"\s+", "", base)
+
+
+def math_safe(t):
+    """把 $...$ / $$...$$ 内部的裸 < > 换成 \\lt \\gt。
+
+    否则 innerHTML 会把 "<n" 当成标签开头，吞掉后面整段——
+    这是「页面上 $ 残留 / 公式消失」的真正原因。
+    数学区之外的 < > 不动，以免破坏 <b> 这类正常标签。
+    """
+    if not t or "$" not in t:
+        return t
+    out, i, n = [], 0, len(t)
+
+    def m(seg):
+        return seg.replace("<", r"\lt ").replace(">", r"\gt ")
+
+    while i < n:
+        d = t.find("$", i)
+        if d < 0:
+            out.append(t[i:])
+            break
+        out.append(t[i:d])
+        if t.startswith("$$", d):
+            e = t.find("$$", d + 2)
+            if e < 0:
+                out.append(t[d:])
+                break
+            out.append("$$" + m(t[d + 2:e]) + "$$")
+            i = e + 2
+        else:
+            e = t.find("$", d + 1)
+            if e < 0:
+                out.append(t[d:])
+                break
+            out.append("$" + m(t[d + 1:e]) + "$")
+            i = e + 1
+    return "".join(out)
+
+
+def fix_dollar(t):
+    """单个 $ 落单时删掉最后一个，避免整段不渲染"""
+    if not t or t.count("$") % 2 == 0:
+        return t
+    i = t.rfind("$")
+    return t[:i] + t[i + 1:]
+
+
+def sig(text):
+    """题干指纹：公式折叠成 M、去掉数字与符号，只留文字骨架（同型题聚类用）"""
+    t = re.sub(r"\$[^$]*\$", "M", text)
+    t = re.sub(r"[0-9a-zA-Z\\{}_^&=+\-*/.,;:()\[\]|<>!'\"]", "", t)
+    return re.sub(r"[\s　]+", "", t)
+
+
+def bigrams(s):
+    return set(s[i:i + 2] for i in range(len(s) - 1)) if len(s) > 1 else {s}
+
+
+def cluster(qs, thresh=0.62):
+    """按题干骨架做并查集聚类 → 同型题族（考频 / 出现年份）"""
+    sigs = [bigrams(sig(q["stem"])) for q in qs]
+    parent = list(range(len(qs)))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    for i in range(len(qs)):
+        if not sigs[i]:
+            continue
+        for j in range(i + 1, len(qs)):
+            if not sigs[j]:
+                continue
+            inter = len(sigs[i] & sigs[j])
+            if inter == 0:
+                continue
+            if inter / len(sigs[i] | sigs[j]) >= thresh and qs[i]["t"] == qs[j]["t"]:
+                union(i, j)
+    groups = defaultdict(list)
+    for i in range(len(qs)):
+        groups[find(i)].append(i)
+    return groups
+
+
+# ----------------------------------------------------------------- 主流程
+def build(subject_dir):
+    subject_dir = os.path.abspath(subject_dir)
+    cfg = load_cfg(subject_dir)
+    bank_dir = os.path.join(subject_dir, "bank")
+    katex = find_katex(cfg, subject_dir)
+
+    # 详解覆盖（可选）
+    steps_override = {}
+    p = os.path.join(subject_dir, "steps_override.json")
+    if os.path.isfile(p):
+        with open(p, encoding="utf-8") as f:
+            steps_override = json.load(f)
+
+    # 名词表（可选）
+    terms, tp = [], os.path.join(subject_dir, "terms.py")
+    if os.path.isfile(tp):
+        terms = getattr(load(tp, "terms"), "TERMS", [])
+    else:
+        print("… 没有 terms.py，跳过「名词速查」")
+        terms = [{"t": "（未录入）", "a": [], "kp": "…", "d": "本科目还没有名词表。", "f": ""}]
+
+    qs, files = load_questions(bank_dir)
+    if not qs:
+        sys.exit("!! bank/ 里没有题目：每个 b*.py 需要导出 QS = [ {...} ]")
+
+    kp_path = os.path.join(subject_dir, "data_kp.py")
+    if not os.path.isfile(kp_path):
+        sys.exit("!! 缺少 data_kp.py：需要导出 KPS = [ {...} ]")
+    kps = load(kp_path, "data_kp").KPS
+    if not kps:
+        sys.exit("!! data_kp.py 的 KPS 为空")
+    kid2kp = {k["id"]: k for k in kps}
+    default_kp = kps[0]["id"]
+
+    # --- 规范化 ---
+    dropped, out = [], []
+    for i, q in enumerate(qs):
+        if not q.get("stem") or "[不清]" in q.get("stem", "") or len(q.get("stem", "")) < 4:
+            dropped.append("%s-%s-%s%s" % (q.get("y"), q.get("paper"), q.get("t"), q.get("n")))
+            continue
+        q = dict(q)
+        q["id"] = q.get("id") or norm_id(q, i)
+        q.setdefault("opts", [])
+        if q["opts"] and q["t"] in ("fill", "judge"):
+            q["t"] = "choice"           # 给了选项就是选择题
+        q["opts"] = [re.sub(r"^\$?\s*[A-Ha-h]\s*\$?\s*[:：.、]?\s*", "", o) for o in q["opts"]]
+        q.setdefault("kp", [])
+        q["kp"] = [k for k in q["kp"] if k in kid2kp] or [default_kp]
+        q.setdefault("steps", "")
+        q.setdefault("ans", "")
+        q.setdefault("paper", "")
+        q.setdefault("t", "choice")
+        q.setdefault("n", i + 1)
+        out.append(q)
+
+    # --- 同型题聚类 ---
+    fams = []
+    for _, idxs in cluster(out).items():
+        years = sorted(set(out[i]["y"] for i in idxs))
+        for i in idxs:
+            out[i]["fam"] = {"count": len(idxs), "years": years}
+        if len(idxs) > 1:
+            fams.append({"n": len(idxs), "years": years, "ids": [out[i]["id"] for i in idxs]})
+
+    # --- 知识点提醒：从详解首段提一句 ---
+    def brief(kid):
+        body = kid2kp[kid]["body"]
+        m = re.search(r"<p>(.*?)</p>", body, re.S)
+        t = re.sub(r"<[^>]+>", "", m.group(1) if m else body)
+        t = re.sub(r"\$\$[^$]*\$\$", "", t)
+        t = re.sub(r"\$[^$]*\$", "", t)
+        t = re.sub(r"\s+", " ", t)
+        t = re.sub(r"[：:，,。．、；;]{2,}", "：", t)
+        t = t.strip(" ：:，,。．、；;")
+        return t[:80] + ("…" if len(t) > 80 else "")
+
+    for q in out:
+        for k in ("stem", "steps", "ans", "tip"):
+            if isinstance(q.get(k), str):
+                q[k] = math_safe(fix_dollar(q[k]))
+        q["opts"] = [math_safe(fix_dollar(o)) for o in q["opts"]]
+    for q in out:
+        if not q.get("tip"):
+            k0 = q["kp"][0]
+            q["tip"] = "<b>%s</b>：%s" % (kid2kp[k0]["title"], brief(k0))
+        if q["id"] in steps_override:
+            q["steps"] = steps_override[q["id"]]
+
+    # --- KaTeX 内嵌（只保留 woff2，字体转 base64）---
+    css = open(os.path.join(katex, "katex.min.css"), encoding="utf-8").read()
+    js = open(os.path.join(katex, "katex.min.js"), encoding="utf-8").read()
+    ar_path = os.path.join(katex, "contrib", "auto-render.min.js")
+    ar = open(ar_path, encoding="utf-8").read() if os.path.isfile(ar_path) else ""
+
+    used = []
+
+    def font_uri(name):
+        with open(os.path.join(katex, "fonts", name), "rb") as f:
+            return "data:font/woff2;base64," + base64.b64encode(f.read()).decode()
+
+    css = re.sub(r',\s*url\(fonts/[A-Za-z0-9_\-]+\.(?:woff|ttf)\)\s*format\("(?:woff|truetype)"\)', "", css)
+
+    def repl(m):
+        name = m.group(1)
+        used.append(name)
+        # 只替换 url(...)，不要动后面的 format("woff2")：
+        # 否则会得到 format("woff2") format("woff2")，整条 src 被丢弃 →
+        # 所有字体静默不加载 → ≠ / ⇒ / ∑ 变成方框或等号。
+        return "url(%s)" % font_uri(name)
+
+    css2 = re.sub(r"url\(fonts/([A-Za-z0-9_\-]+\.woff2)\)", repl, css)
+    css2 = re.sub(r"url\(fonts/[A-Za-z0-9_\-]+\.(woff|ttf)\)", "local(__none__)", css2)
+
+    for k in kps:
+        k["body"] = math_safe(fix_dollar(k["body"]))
+    for t in terms:
+        if t.get("f"):
+            t["f"] = math_safe(fix_dollar(t["f"]))
+
+    years = sorted(set(str(q["y"]) for q in out))
+    data = {
+        "terms": terms,
+        "meta": {
+            "title": cfg["title"],
+            "subtitle": cfg.get("subtitle") or "%d 题 · %d 个知识点 · %d 个来源" % (len(out), len(kps), len(years)),
+            "content": cfg.get("content", ""),
+            "author": cfg["author"],
+            "year": cfg.get("year", 2026),
+            "types": cfg.get("types", {}),
+            "years": years,
+        },
+        "kp": kps,
+        "qs": [{k: q[k] for k in ("id", "y", "paper", "t", "n", "stem", "opts", "ans",
+                                  "steps", "kp", "tip", "fam") if k in q} for q in out],
+    }
+
+    tpl_path = os.path.join(subject_dir, "template.html")
+    if not os.path.isfile(tpl_path):
+        tpl_path = os.path.join(HERE, "template.html")
+    tpl = open(tpl_path, encoding="utf-8").read()
+    desc = cfg.get("desc") or ("%s（%d 题，含答案、详解与知识点跳转）" % (cfg["title"], len(out))
+                               + ("· 作者 %s" % cfg["author"] if cfg.get("author") else ""))
+    author = (cfg.get("author") or "").strip()
+    year = str(cfg.get("year", 2026))
+    # 作者留空时，连版权行一起去掉（不替使用者署名）
+    credit = ("  SPDX-FileCopyrightText: %s %s\n" % (year, author)) if author else ""
+    tpl = (tpl.replace("  SPDX-FileCopyrightText: __YEAR__ __AUTHOR__\n", credit)
+              .replace("__AUTHOR__", author or "未署名"))
+
+    html = (tpl.replace("/*KATEX_CSS*/", css2)
+               .replace("/*KATEX_JS*/", js + "\n" + ar)
+               .replace("__TITLE__", cfg["title"])
+               .replace("__MARK__", cfg.get("mark", "题库"))
+               .replace("__AUTHOR__", author or "未署名")
+               .replace("__YEAR__", year)
+               .replace("__DESC__", desc)
+               .replace("__DATA__", json.dumps(data, ensure_ascii=False, separators=(",", ":"))))
+
+    out_path = cfg.get("out") or os.path.join(subject_dir, "Release", cfg["slug"] + ".html")
+    if not os.path.isabs(out_path):
+        out_path = os.path.join(subject_dir, out_path)
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(html)
+
+    # --- 构建报告 ---
+    print("题目 %d 道（来源：%s）" % (len(out), ", ".join("%s=%d" % f for f in files)))
+    if dropped:
+        print("已剔除「题干不清」占位条目 %d 条：%s" % (len(dropped), "、".join(dropped[:20])))
+    print("题型：", dict(Counter(q["t"] for q in out)))
+    print("来源：", years)
+    print("知识点 %d 个；名词 %d 条；同型题族 %d 个（最大一族 %d 题）"
+          % (len(kps), len(terms), len(fams), max([f["n"] for f in fams] or [0])))
+    print("内嵌字体 %d 个；输出 %.2f MB → %s" % (len(used), len(html.encode()) / 1048576, out_path))
+    bad = [q["id"] for q in out if not q["steps"] or not q["ans"]]
+    if bad:
+        print("!! 缺详解或答案：", bad[:20], "共", len(bad))
+    orphan = [k["id"] for k in kps if not any(k["id"] in q["kp"] for q in out)]
+    if orphan:
+        print("!! 没有题目的知识点：", orphan)
+    return out_path
+
+
+if __name__ == "__main__":
+    target = "."
+    for a in sys.argv[1:]:
+        if not a.startswith("-"):
+            target = a
+    build(target)

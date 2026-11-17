@@ -1,0 +1,10 @@
+# Authors
+
+Zefyro-N — 流程设计、通用构建器、审计脚本、模板、标准文档与示例数据
+            <https://github.com/Zefyro-N>
+
+# 说明
+- 本仓库的 build.py / template.html / audit.py / audit_in_page.js / new_subject.py
+  与全部文档由 Zefyro-N 编写。
+- 内嵌 KaTeX（v0.16.11）版权归 Khan Academy 及贡献者，MIT 许可。
+- examples/线性代数 的题目整理与详解由 Zefyro-N 完成；原试卷版权归出题方。
