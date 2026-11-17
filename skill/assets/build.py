@@ -98,6 +98,125 @@ def norm_id(s, i):
     return re.sub(r"\s+", "", base)
 
 
+# ---------------------------------------------------------------- 代码块
+PY_KW = set("""False None True and as assert async await break class continue def del elif else except
+finally for from global if import in is lambda nonlocal not or pass raise return try while with yield
+match case""".split())
+PY_BI = set("""abs all any ascii bin bool breakpoint bytearray bytes callable chr classmethod compile complex
+delattr dict dir divmod enumerate eval exec filter float format frozenset getattr globals hasattr hash help hex
+id input int isinstance issubclass iter len list locals map max memoryview min next object oct open ord pow print
+property range repr reversed round set setattr slice sorted staticmethod str sum super tuple type vars zip
+__import__""".split())
+
+_TRIPLE_S = "'" * 3
+_TRIPLE_D = '"' * 3
+
+
+def _esc(t):
+    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+_TOK = re.compile(
+    "(?P<str>" + _TRIPLE_S + r"[\s\S]*?" + _TRIPLE_S
+    + "|" + _TRIPLE_D + r"[\s\S]*?" + _TRIPLE_D
+    + r"|'(?:\\.|[^'\\\n])*'"
+    + r'|"(?:\\.|[^"\\\n])*")'
+    + r"|(?P<com>\#[^\n]*)"
+    + r"|(?P<num>\b\d+\.?\d*(?:[eE][+-]?\d+)?\b|\b0[xX][0-9a-fA-F]+\b|\b0[bB][01]+\b)"
+    + r"|(?P<name>[A-Za-z_]\w*)"
+    + r"|(?P<other>[\s\S])",
+    re.X,
+)
+
+
+def hl_py(src):
+    """轻量 Python 语法高亮：关键字 / 字符串 / 注释 / 数字 / 内置函数 / self 与类名"""
+    out = []
+    for m in _TOK.finditer(src):
+        kind, txt = m.lastgroup, m.group()
+        if kind == "str":
+            out.append('<span class="s">%s</span>' % _esc(txt))
+        elif kind == "com":
+            out.append('<span class="c">%s</span>' % _esc(txt))
+        elif kind == "num":
+            out.append('<span class="n">%s</span>' % _esc(txt))
+        elif kind == "name":
+            if txt in PY_KW:
+                out.append('<span class="k">%s</span>' % txt)
+            elif txt in PY_BI:
+                out.append('<span class="d">%s</span>' % txt)
+            elif txt == "self" or (txt[:1].isupper() and txt.isalnum()):
+                out.append('<span class="x">%s</span>' % txt)
+            else:
+                out.append(_esc(txt))
+        else:
+            out.append(_esc(txt))
+    return "".join(out)
+
+
+def render_code(src, lang="python"):
+    """代码块 + 右上角一键复制按钮（复制走 navigator.clipboard，file:// 下有兜底）"""
+    body = hl_py(src) if lang in ("python", "py", "") else _esc(src)
+    return ('<div class="codeblk">'
+            '<button class="cpy" data-act="copy" title="复制代码" aria-label="复制代码">复制</button>'
+            '<pre class="code" data-lang="%s"><code>%s</code></pre></div>' % (lang or "text", body))
+
+
+_ALLOWED_TAG = re.compile(
+    r"</?(?:br|b|i|em|strong|code|pre|div|span|p|ul|ol|li|sub|sup|small|table|tr|td|th|button)"
+    r"(?:\s[^<>]*)?/?>", re.I)
+
+
+def safe_tags(t):
+    """只保留允许的少量 HTML 标签，其余裸 < > 一律转义。
+
+    文本里的 `if x < 0`、`list[int]`、`<enumerate object>` 之类如果不转义，
+    会被浏览器当标签吞掉后面整段——这类问题很难靠肉眼发现。
+    """
+    if not t or ("<" not in t and ">" not in t):
+        return t
+    out, last = [], 0
+    for m in _ALLOWED_TAG.finditer(t):
+        out.append(_esc(t[last:m.start()]))
+        out.append(m.group(0))
+        last = m.end()
+    out.append(_esc(t[last:]))
+    return "".join(out)
+
+
+_FENCE = re.compile(r"```([A-Za-z]*)\n([\s\S]*?)```")
+
+
+def expand_fences(t):
+    """把 ```lang ... ``` 变成带复制按钮的代码块"""
+    if not t or "```" not in t:
+        return t
+    return _FENCE.sub(lambda m: render_code(m.group(2).rstrip("\n"), m.group(1) or "python"), t)
+
+
+def prep(t):
+    """统一文本预处理：代码块 → 数学区 < > 转义 → 落单 $ 修复。
+
+    顺序很关键：代码里的 < > 必须先变成 HTML 实体，不能走 \\lt \\gt 那条路；
+    代码块先替换成占位符，避免 math_safe 动到代码里的 $。
+    """
+    if not t:
+        return t
+    t = expand_fences(t)
+    t = safe_tags(t)
+    if "$" not in t:
+        return t
+    hold = []
+
+    def hide(m):
+        hold.append(m.group(0))
+        return "\x01C%d\x01" % (len(hold) - 1)
+
+    t = re.sub(r'<div class="codeblk">.*?</div>', hide, t, flags=re.S)
+    t = math_safe(fix_dollar(t))
+    return re.sub(r"\x01C(\d+)\x01", lambda m: hold[int(m.group(1))], t)
+
+
 def math_safe(t):
     """把 $...$ / $$...$$ 内部的裸 < > 换成 \\lt \\gt。
 
@@ -267,8 +386,8 @@ def build(subject_dir):
     for q in out:
         for k in ("stem", "steps", "ans", "tip"):
             if isinstance(q.get(k), str):
-                q[k] = math_safe(fix_dollar(q[k]))
-        q["opts"] = [math_safe(fix_dollar(o)) for o in q["opts"]]
+                q[k] = prep(q[k])
+        q["opts"] = [prep(o) for o in q["opts"]]
     for q in out:
         if not q.get("tip"):
             k0 = q["kp"][0]
@@ -302,10 +421,12 @@ def build(subject_dir):
     css2 = re.sub(r"url\(fonts/[A-Za-z0-9_\-]+\.(woff|ttf)\)", "local(__none__)", css2)
 
     for k in kps:
-        k["body"] = math_safe(fix_dollar(k["body"]))
+        k["body"] = prep(k["body"])
     for t in terms:
         if t.get("f"):
-            t["f"] = math_safe(fix_dollar(t["f"]))
+            t["f"] = prep(t["f"])
+        if t.get("d"):
+            t["d"] = math_safe(fix_dollar(t["d"]))
 
     years = sorted(set(str(q["y"]) for q in out))
     data = {

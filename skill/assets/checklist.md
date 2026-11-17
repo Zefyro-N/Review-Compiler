@@ -54,6 +54,17 @@ Remove-Item Env:EVALFILE
 - [ ] `headerHeight` 手机 < 130、桌面 < 100
 - [ ] `signature.header` 与 `signature.footer` 都为 true
 
+## D2. 一键复制（有编程题时必做）
+
+```powershell
+node "<SKILL>\assets\verify_copy.js" "file:///<PROJ>/Release/<slug>.html" "<表达式文件.js>"
+# 表达式示例：点 .cpy → await navigator.clipboard.readText() → 与 code.textContent 比较（先归一化 CRLF）
+```
+
+- [ ] 页面里 `.codeblk` 数量 == `.cpy` 数量
+- [ ] 点击后按钮变「已复制」，剪贴板内容与代码块一致（`\r\n` → `\n` 归一化后比较）
+- [ ] 题干里的代码块（代码框架）也能复制
+
 ## E. 视觉（人工 30 秒）
 
 - [ ] 390×844：顶栏不换行、筛选行一行放得下、长公式在卡片内横向滚动而不是溢出

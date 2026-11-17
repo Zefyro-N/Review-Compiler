@@ -96,6 +96,8 @@ input{font-family:inherit;font-size:1rem;color:inherit}
 .tg-t{font-size:.64rem;padding:1px 7px;border-radius:999px;background:var(--primary-light);color:var(--primary);font-weight:700}
 .tg-t.judge{background:rgba(217,119,6,.14);color:var(--warning)}
 .tg-t.fill{background:rgba(47,127,194,.14);color:var(--accent)}
+.tg-t.multi{background:rgba(120,80,190,.14);color:#6b46c1}
+.tg-t.code{background:rgba(16,120,90,.14);color:#0f7a5a}
 .yr{font-size:.66rem;color:var(--text-3);border:1px solid var(--border);border-radius:999px;padding:1px 6px}
 .fr{font-size:.66rem;color:var(--danger);border:1px solid rgba(177,62,75,.35);border-radius:999px;padding:1px 6px}
 .stem{font-size:.98rem;word-break:break-word}
@@ -182,6 +184,23 @@ input{font-family:inherit;font-size:1rem;color:inherit}
   .nav button.on{border-top-color:transparent;border-bottom-color:var(--primary);background:var(--primary-light)}
   .nav button .ic{font-size:.78rem}
 }
+/* 代码块（编程题）：等宽、横向滚动、右上角一键复制 */
+.codeblk{position:relative;margin:9px 0}
+.codeblk pre.code{margin:0;background:#1e2430;color:#e6edf3;border:1px solid #2d3644;border-radius:6px;
+  padding:12px 12px;overflow-x:auto;font-family:var(--mono);font-size:.8rem;line-height:1.62;
+  tab-size:4;-webkit-overflow-scrolling:touch}
+.codeblk pre.code code{font-family:inherit;white-space:pre}
+.cpy{position:absolute;top:6px;right:6px;z-index:2;font-size:.68rem;padding:3px 9px;border-radius:4px;
+  background:rgba(255,255,255,.1);color:#cfd8e3;border:1px solid rgba(255,255,255,.18);
+  backdrop-filter:blur(2px)}
+.cpy:hover{background:rgba(255,255,255,.2);color:#fff}
+.cpy.ok{background:#1f6d4a;border-color:#1f6d4a;color:#fff}
+pre.code .k{color:#c678dd}      /* 关键字 */
+pre.code .s{color:#98c379}      /* 字符串 */
+pre.code .c{color:#7d8799;font-style:italic}  /* 注释 */
+pre.code .n{color:#d19a66}      /* 数字 */
+pre.code .d{color:#61afef}      /* 内置函数 */
+pre.code .x{color:#e5c07b}      /* self/类名 */
 /* 签名与页脚（不遮挡内容，不影响阅读） */
 .sig{font-size:.66rem;line-height:1;color:var(--text-3);border:1px solid var(--border);border-radius:999px;
   padding:5px 9px;white-space:nowrap;letter-spacing:.2px;flex-shrink:0;background:var(--card)}
@@ -231,8 +250,10 @@ const DATA = __DATA__;
 const Q = DATA.qs, KP = {}, QM = {};
 DATA.kp.forEach(k => KP[k.id] = k);
 Q.forEach(q => QM[q.id] = q);
-const TN = Object.assign({judge:'判断题', choice:'单选题', fill:'填空题', big:'计算与证明'},
-  (DATA.meta && DATA.meta.types) || {});
+const TN = Object.assign({judge:'判断题', choice:'单选题', fill:'填空题', big:'计算与证明',
+  multi:'多选题', code:'编程题'}, (DATA.meta && DATA.meta.types) || {});
+const TYPE_ORDER = (DATA.meta && DATA.meta.typeOrder) ||
+  ['big','judge','choice','multi','fill','code'].filter(t => Q.some(q => q.t === t));
 /* 作者签名（同时出现在页面顶栏、页脚、HTML 注释与 LICENSE 文件里） */
 const AUTHOR = (DATA.meta && DATA.meta.author) || '';
 const YEAR = (DATA.meta && DATA.meta.year) || new Date().getFullYear();
@@ -444,7 +465,7 @@ function fbar(){
   h += '</select></label>';
   h += '<label class="sel"><span>题型</span><select id="fType">';
   h += '<option value="all"'+(state.type==='all'?' selected':'')+'>全部</option>';
-  ['big','judge','choice','fill'].forEach(t=>{ const c = Q.filter(q=>q.t===t).length;
+  TYPE_ORDER.forEach(t=>{ const c = Q.filter(q=>q.t===t).length; if (!c) return;
     h += '<option value="'+t+'"'+(state.type===t?' selected':'')+'>'+TN[t]+'（'+c+'）</option>'; });
   h += '</select></label>';
   h += '<button class="fbtn'+(state.favOnly?' on':'')+'" data-act="favonly">'+(state.favOnly?'★ 收藏':'☆ 收藏')+'</button>';
@@ -667,6 +688,7 @@ document.addEventListener('click', e=>{
     if (act==='next'){ gotoAdj(b, 1); return; }
     if (act==='about'){ if (state.v!=='about') state.backV = state.v; state.v='about'; render(); return; }
     if (act==='backhome'){ state.v = state.backV || 'bank'; state.backV = null; render(); window.scrollTo(0,0); return; }
+    if (act==='copy'){ doCopy(b); return; }
     if (act==='gen'){ genSheet(); return; }
     if (act==='save'){ saveScore(); return; }
   }
@@ -680,6 +702,34 @@ $('#fontBtn').addEventListener('click', ()=>{
   const F=[14,15,16,17,19]; state.fs = F[(F.indexOf(state.fs)+1)%F.length];
   document.documentElement.style.fontSize = state.fs+'px'; persist();
 });
+
+/* ---------- 一键复制代码（file:// 也可用） ---------- */
+function doCopy(btn){
+  const blk = btn.closest('.codeblk');
+  const code = blk ? blk.querySelector('code') : null;
+  if (!code) return;
+  // textContent 才是原始文本；innerText 受布局影响且会把 &nbsp; 变成 \u00a0
+  const text = (code.textContent || code.innerText).replace(/\u00a0/g, ' ');
+  const done = () => {
+    const old = btn.textContent;
+    btn.textContent = '已复制'; btn.classList.add('ok');
+    setTimeout(()=>{ btn.textContent = old; btn.classList.remove('ok'); }, 1400);
+  };
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;top:-1000px;left:-1000px;opacity:0';
+    document.body.appendChild(ta);
+    ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch(e){ ok = false; }
+    document.body.removeChild(ta);
+    if (ok) done(); else btn.textContent = '复制失败';
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done).catch(fallback);
+  } else fallback();
+}
 
 /* ---------- 渲染总入口 ---------- */
 function render(){

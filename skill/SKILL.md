@@ -110,6 +110,17 @@ cd "E:/Code/物理题库"        # 得到 config.json / bank/b1.py / data_kp.py 
 
 **同型题去重**：同一考点同一模式保留 2–4 道代表题，其余在详解里写「同型另有 N 道（见 xxx）」。构建器会自动算「同型 N 次 + 出现年份」。
 
+## 5.5 编程题 / 代码块
+
+- 答案与题干里的代码一律用围栏（` ```python `），构建器转成深色代码块 + 语法高亮 + **右上角一键复制**。
+- 复制走 `navigator.clipboard.writeText`，失败自动回退 `textarea + execCommand`，`file://` 下也能用；按钮 1.4 秒内显示「已复制」。
+- 复制功能的验收必须用真实剪贴板读回（headless 默认无焦点、无权限，直接点一定会失败）：
+  ```bash
+  node "<skill>/assets/verify_copy.js" "file:///<产物>.html" "<表达式文件.js>"
+  ```
+  该脚本已内置 `Emulation.setFocusEmulationEnabled` + `Browser.grantPermissions` + `userGesture:true` 三件套。
+- 代码题（`t:"code"`）的 `steps` 只写**思路 + 关键点/易错点**（70–180 字），不要逐行复述代码。
+
 ## 6. 知识点与名词
 
 **知识点 `data_kp.py`**：每章 2–4 个，`id` 用英文短横线，`body` 300–900 字，固定结构：
@@ -188,6 +199,7 @@ node "<skill>/assets/shot.js" "file:///E:/Code/.../物理题库.html" "E:/tmp/s.
 - [ ] 首屏 `domNodes < 60k`、`card ≈ 30`
 - [ ] 390×844 与 1440×900 各看一眼：无横向溢出、公式不超出卡片
 - [ ] 随机 3 道大题：详解步骤与答案自洽，数值复算过
+- [ ] 若有编程题：每个代码块都有复制按钮，且 `verify_copy.js` 读回内容与代码块逐字符一致
 - [ ] README 含：题量统计、来源清单、**答案修正表**、已知缺口
 - [ ] 署名：文件头 SPDX（用户版权行 + 工具来源行）+ `<meta name="author">` + 顶栏徽标 + 页脚 + 关于页 MIT；**产物只署用户的名字**
 - [ ] 交付目录只有：`<题库>.html`、`README.md`、`LICENSE`、`AUTHORS`

@@ -11,7 +11,7 @@ const s=(me,pa)=>new Promise(r=>{const i=++id;pend.set(i,r);ws.send(JSON.stringi
 await new Promise(r=>ws.addEventListener('open',r));await s('Page.enable');await s('Runtime.enable');await s('Log.enable');
 await s('Emulation.setDeviceMetricsOverride',{width:W,height:H,deviceScaleFactor:1,mobile:W<600});
 await s('Page.navigate',{url:U});await new Promise(r=>setTimeout(r,2600));
-if(E){const r=await s('Runtime.evaluate',{expression:E,returnByValue:true,awaitPromise:true});
+if(E){const r=await s('Runtime.evaluate',{expression:E,returnByValue:true,awaitPromise:true,userGesture:process.env.USERGESTURE==='1'});
 console.log(r.result.exceptionDetails?'EXC '+JSON.stringify(r.result.exceptionDetails).slice(0,500):'EVAL: '+JSON.stringify(r.result.result.value))}
 const sh=await s('Page.captureScreenshot',{format:'png'});fs.writeFileSync(O,Buffer.from(sh.result.data,'base64'));
 console.log(logs.length?logs.join('\n'):'no console errors');ws.close();process.exit(0)})();
