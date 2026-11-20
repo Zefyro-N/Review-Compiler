@@ -442,7 +442,7 @@ def build(subject_dir):
         },
         "kp": kps,
         "qs": [{k: q[k] for k in ("id", "y", "paper", "t", "n", "stem", "opts", "ans",
-                                  "steps", "kp", "tip", "fam") if k in q} for q in out],
+                                  "steps", "kp", "tip", "fam", "tag") if k in q} for q in out],
     }
 
     tpl_path = os.path.join(subject_dir, "template.html")

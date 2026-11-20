@@ -98,9 +98,15 @@ input{font-family:inherit;font-size:1rem;color:inherit}
 .tg-t.fill{background:rgba(47,127,194,.14);color:var(--accent)}
 .tg-t.multi{background:rgba(120,80,190,.14);color:#6b46c1}
 .tg-t.code{background:rgba(16,120,90,.14);color:#0f7a5a}
+/* 题目来源标签（如 Python123 / 教材 / 讲义） */
+.tg-src{font-size:.64rem;padding:1px 7px;border-radius:999px;background:rgba(180,60,30,.12);
+  color:#a33d1c;font-weight:700;border:1px solid rgba(180,60,30,.25)}
 .yr{font-size:.66rem;color:var(--text-3);border:1px solid var(--border);border-radius:999px;padding:1px 6px}
 .fr{font-size:.66rem;color:var(--danger);border:1px solid rgba(177,62,75,.35);border-radius:999px;padding:1px 6px}
 .stem{font-size:.98rem;word-break:break-word}
+.stem .hint,.stem p.hint{font-size:.82rem;color:var(--text-2);margin-top:5px;line-height:1.6}
+.stem p{margin:0 0 4px}
+.stem p:last-child{margin-bottom:0}
 .opts{margin-top:8px;display:flex;flex-direction:column;gap:5px}
 .opt{display:flex;gap:8px;align-items:flex-start;padding:7px 10px;border:1px solid var(--border);
   border-radius:4px;background:var(--bg-soft);font-size:.9rem;text-align:left;width:100%}
@@ -274,7 +280,8 @@ const MIT_TEXT = 'MIT License\n\nCopyright (c) ' + YEAR + ' ' + (AUTHOR || '（�
 'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n' +
 'SOFTWARE.\n';
 const PAGE = 30;                     // 一次渲染多少张卡
-const state = {v:'bank', src:'all', type:'all', kp:'all', favOnly:false, fs:15,
+const TAGS = [...new Set(Q.map(q=>q.tag).filter(Boolean))];
+const state = {v:'bank', src:'all', type:'all', kp:'all', tag:'all', favOnly:false, fs:15,
   sheet:null, marks:{}, fav:{}, history:[], term:'', kpd:null, arr:[], shown:0, origin:null, y:0, backV:null};
 
 /* ---------- 工具 ---------- */
@@ -340,6 +347,7 @@ function card(q, opt){
   let h = '<article class="card" id="q-'+q.id+'">';
   h += '<div class="ch"><span class="no">'+esc(q.y)+' '+esc(q.paper||'')+'</span>';
   h += '<span class="tg-t '+q.t+'">'+TN[q.t]+'</span>';
+  if (q.tag) h += '<span class="tg-src" title="题目来源">'+esc(q.tag)+'</span>';
   h += '<span class="yr">第 '+(opt.no||q.n)+' 题</span>';
   if (q.fam && q.fam.count>1) h += '<span class="fr">同型 '+q.fam.count+' 次</span>';
   h += '<button class="star'+(state.fav[q.id]?' on':'')+'" data-act="fav" data-id="'+q.id+'" title="收藏本题">'+(state.fav[q.id]?'★':'☆')+'</button>';
@@ -402,6 +410,7 @@ function filterQ(){
   if (state.favOnly) arr = arr.filter(q=>state.fav[q.id]);
   if (state.src !== 'all') arr = arr.filter(q=>q.y===state.src);
   if (state.type !== 'all') arr = arr.filter(q=>q.t===state.type);
+  if (state.tag !== 'all') arr = arr.filter(q=>q.tag===state.tag);
   if (state.kp !== 'all') arr = arr.filter(q=>q.kp.indexOf(state.kp)>=0);
   return arr;
 }
@@ -416,6 +425,7 @@ function headInfo(){
   el.innerHTML = '<span>共 <b>'+n+'</b> 题'+(n&&s<n?'（已显示 '+s+'）':'')+'</span>' +
     (state.src!=='all'?'<span>来源 '+esc(state.src)+'</span>':'') +
     (state.type!=='all'?'<span>题型 '+TN[state.type]+'</span>':'') +
+    (state.tag!=='all'?'<span>题源 '+esc(state.tag)+'</span>':'') +
     (state.kp!=='all'?'<span>知识点 '+esc(kpName(state.kp))+'</span>':'') +
     (state.favOnly?'<span>只看收藏</span>':'');
 }
@@ -469,11 +479,19 @@ function fbar(){
     h += '<option value="'+t+'"'+(state.type===t?' selected':'')+'>'+TN[t]+'（'+c+'）</option>'; });
   h += '</select></label>';
   h += '<button class="fbtn'+(state.favOnly?' on':'')+'" data-act="favonly">'+(state.favOnly?'★ 收藏':'☆ 收藏')+'</button>';
+  if (TAGS.length){
+    h += '<label class="sel"><span>题源</span><select id="fTag">';
+    h += '<option value="all"'+(state.tag==='all'?' selected':'')+'>全部</option>';
+    TAGS.forEach(g=>{ const c = Q.filter(q=>q.tag===g).length;
+      h += '<option value="'+esc(g)+'"'+(state.tag===g?' selected':'')+'>'+esc(g)+'（'+c+'）</option>'; });
+    h += '</select></label>';
+  }
   if (state.kp !== 'all') h += '<button class="fbtn on" data-act="clearp">'+esc(kpName(state.kp))+' ✕</button>';
   if (state.src!=='all'||state.type!=='all'||state.kp!=='all'||state.favOnly)
     h += '<button class="fbtn" data-act="reset">重置</button>';
   el.innerHTML = h;
-  const s1 = $('#fSrc'), s2 = $('#fType');
+  const s0 = $('#fTag'), s1 = $('#fSrc'), s2 = $('#fType');
+  if (s0) s0.onchange = ()=>{ state.tag = s0.value; render(); };
   if (s1) s1.onchange = ()=>{ state.src = s1.value; render(); };
   if (s2) s2.onchange = ()=>{ state.type = s2.value; render(); };
 }
@@ -682,7 +700,7 @@ document.addEventListener('click', e=>{
     if (act==='kpback'){ state.kpd = null; render(); window.scrollTo(0,0); return; }
     if (act==='back'){ backToOrigin(); return; }
     if (act==='clearp'){ state.kp='all'; render(); return; }
-    if (act==='reset'){ state.kp='all'; state.src='all'; state.type='all'; state.favOnly=false; render(); return; }
+    if (act==='reset'){ state.kp='all'; state.src='all'; state.type='all'; state.tag='all'; state.favOnly=false; render(); return; }
     if (act==='favonly'){ state.favOnly = !state.favOnly; render(); persist(); return; }
     if (act==='prev'){ gotoAdj(b, -1); return; }
     if (act==='next'){ gotoAdj(b, 1); return; }
