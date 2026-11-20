@@ -1,6 +1,3 @@
-SPDX-FileCopyrightText: 2026 Zefyro-N
-SPDX-License-Identifier: MIT
-
 MIT License
 
 Copyright (c) 2026 Zefyro-N
@@ -22,17 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
---------------------------------------------------------------------------
-第三方组件 / Third-party components
---------------------------------------------------------------------------
-KaTeX v0.16.11 — MIT License, Copyright (c) 2013-2024 Khan Academy and other
-contributors. https://katex.org
-（skill/assets/katex/ 下为精简后的 dist：katex.min.css / katex.min.js /
-  contrib/auto-render.min.js / fonts/*.woff2，构建时字体转 base64 内嵌。）
-
---------------------------------------------------------------------------
-示例数据 / Example data
---------------------------------------------------------------------------
-examples/线性代数/ 下的题目数据来自 Zefyro-N 的线性代数复习项目，
-仅作为「数据格式与内容标准」的可运行参照；原试卷版权归出题方所有。

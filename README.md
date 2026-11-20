@@ -1,3 +1,5 @@
+![License](https://img.shields.io/badge/license-MIT-blue.svg)
+
 # Review-Compiler · 学科复习题库编译流水线
 
 > 把一个科目的复习资料（历年卷 / 讲义 / 课件 / 教材）编译成**一个单文件离线题库网页**：

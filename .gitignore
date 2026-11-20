@@ -1,13 +1,21 @@
+# .gitignore（GitPush 自动生成，按需增删）
+
+# 通用
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.bak
+logs/
+*.swp
+
+# 已有
 __pycache__/
 *.pyc
 *.pyo
-# 本地临时/自测产物
 _t/
 _selftest/
-*.bak
 *.bak-*
-# 编辑器
-.vscode/
-.idea/
-.DS_Store
-Thumbs.db
