@@ -376,11 +376,13 @@ def build(subject_dir):
         body = kid2kp[kid]["body"]
         m = re.search(r"<p>(.*?)</p>", body, re.S)
         t = re.sub(r"<[^>]+>", "", m.group(1) if m else body)
-        t = re.sub(r"\$\$[^$]*\$\$", "", t)
-        t = re.sub(r"\$[^$]*\$", "", t)
+        t = re.sub(r"\$\$[^$]*\$\$", "", t)      # 行间公式整段去掉
+        # 行内公式保留：提示里出现 $E$、$V$ 这类符号更易读（打开时会渲染成公式）
         t = re.sub(r"\s+", " ", t)
         t = re.sub(r"[：:，,。．、；;]{2,}", "：", t)
         t = t.strip(" ：:，,。．、；;")
+        # 去掉知识点里的行首标签（「一句话：」「识别信号：」…），免得提醒读起来像半句话
+        t = re.sub(r"^(一句话|识别信号|怎么算|易错|核心|结论)\s*[：:]\s*", "", t)
         return t[:80] + ("…" if len(t) > 80 else "")
 
     for q in out:
