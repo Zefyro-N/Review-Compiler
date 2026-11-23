@@ -163,7 +163,7 @@ def render_code(src, lang="python"):
 
 
 _ALLOWED_TAG = re.compile(
-    r"</?(?:br|b|i|em|strong|code|pre|div|span|p|ul|ol|li|sub|sup|small|table|tr|td|th|button)"
+    r"</?(?:br|b|i|em|strong|code|pre|div|span|p|ul|ol|li|sub|sup|small|table|tr|td|th|button|img|figure|figcaption)"
     r"(?:\s[^<>]*)?/?>", re.I)
 
 

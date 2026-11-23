@@ -1,4 +1,4 @@
-const http=require('http'),fs=require('fs');const P=9222,U=process.argv[2],O=process.argv[3];
+const http=require('http'),fs=require('fs');const P=+(process.env.CDPPORT||9222),U=process.argv[2],O=process.argv[3];
 const W=+(process.argv[4]||390),H=+(process.argv[5]||844);
 let E='';if(process.env.EVALFILE)E=fs.readFileSync(process.env.EVALFILE,'utf8');
 const g=p=>new Promise((r,j)=>http.get({host:'127.0.0.1',port:P,path:p},x=>{let d='';x.on('data',c=>d+=c);x.on('end',()=>r(JSON.parse(d)))}).on('error',j));
