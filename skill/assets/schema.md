@@ -42,6 +42,34 @@ QS = [
 
 **id 覆盖**：如果自动 id 不好看，可以手写 `"id": "自定义-01"`，但**不要含空格与 `/`**（会进 URL 片段与 DOM id）。
 
+### 配图（物理/电路/几何题必读）
+
+**不要用 `pdfimages` 导图**：它只能取到光栅图，矢量图（大量物理示意图是矢量绘制）会整块丢失。
+
+正确做法：把页面渲染成图，按坐标裁切，然后内嵌 base64：
+
+```python
+def fig(name):
+    import base64, os
+    with open(os.path.join(FIGDIR, name + ".png"), "rb") as f:
+        b64 = base64.b64encode(f.read()).decode()
+    return '<p><img src="data:image/png;base64,%s" alt="%s"></p>' % (b64, name)
+```
+
+配音用 `assets/find_figs.py` 自动定位：
+
+```bash
+python3 find_figs.py <试卷.pdf> <输出目录> --dpi 220
+# 输出 figs.json（每页每张图的像素框）+ crop/pN_MM.png
+```
+
+- `build.py` 的白名单已含 `img`/`figure`/`figcaption`，`<img>` 不会被转义。
+- `template.html` 已有 `.stem img{max-width:100%;height:auto}`，大图不会撑破手机屏。
+- 图形内的标注（`O`、`R`、`d`、`q`）本身是文字，会被文字遮罩去掉导致图形被切碎——
+  `find_figs.py` 用「吸收孤立短词」的办法补回，两个坑的细节见该文件头部注释。
+- 逐张裁剪图一定要**人工过一遍**（拼成一张 contact sheet 一次性看，省时间），
+  重点看：标注是否被切掉、是否带进邻行正文、是否被拆成两块（需要取坐标并集重裁）。
+
 ### 代码块（编程题必读）
 
 字符串里用 Markdown 围栏写代码，构建器会自动变成「深色代码块 + 右上角一键复制」：
