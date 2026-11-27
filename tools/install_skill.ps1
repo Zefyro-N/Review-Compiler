@@ -1,17 +1,19 @@
-﻿# Review-Compiler · 一键安装到 Pi 的 skills 目录
+﻿# Review-Compiler · 手动安装到 Pi 的 skills 目录
 # 用法：powershell -ExecutionPolicy Bypass -File tools\install_skill.ps1
-#       可选参数 -Target "D:\PI\agent\pi-hermes-memory\skills"
+# 若已用 pi install 安装（推荐），则无需运行本脚本。
+#       可选参数 -Target，默认装到 Pi 的全局 skills 目录
 
 param(
-  [string]$Target = "D:\PI\agent\pi-hermes-memory\skills",
+  [string]$Target = "D:\PI\agent\skills",
   [string]$Name   = "review-compiler"
 )
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $OutputEncoding = [System.Text.Encoding]::UTF8
+
 $here = Split-Path -Parent $PSScriptRoot
-$src  = Join-Path $here "skill"
+$src  = Join-Path $here "skills\review-compiler"
 if (-not (Test-Path (Join-Path $src "SKILL.md"))) { throw "找不到 $src\SKILL.md" }
 
 $dst = Join-Path $Target $Name

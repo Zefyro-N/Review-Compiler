@@ -31,7 +31,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 
-HERE = os.path.dirname(os.path.abspath(__file__))          # skill/assets
+HERE = os.path.dirname(os.path.abspath(__file__))          # skills/review-compiler/assets
 
 
 # ----------------------------------------------------------------- 配置
@@ -92,6 +92,20 @@ def load_questions(bank_dir):
 
 
 # ----------------------------------------------------------------- 文本处理
+# 选项前缀「(A)」「A.」「A、」的清理。
+# 关键：绝不能把「以公式开头」的选项首字符当成标号吃掉——
+# 例如 $Blv\cos\alpha$ 以 $ 开头，旧的正则会把 $B 当标号删掉，导致公式残留成 lv\cos\alpha。
+_OPT_LABEL = re.compile(r"^\s*(?:[（(]\s*[A-Ha-h]\s*[)）]|[A-Ha-h]\s*[.、:：])\s*")
+
+
+def _strip_opt_label(o):
+    if o is None:
+        return o
+    if o.lstrip().startswith("$"):      # 以公式开头：一定不是标号
+        return o
+    return _OPT_LABEL.sub("", o, count=1)
+
+
 def norm_id(s, i):
     """稳定 id：年份-卷别-题型缩写+题号（不含空格）"""
     base = "%s-%s-%s%d" % (s.get("y", "?"), s.get("paper", ""), s.get("t", "?")[0], s.get("n", i))
@@ -194,15 +208,42 @@ def expand_fences(t):
     return _FENCE.sub(lambda m: render_code(m.group(2).rstrip("\n"), m.group(1) or "python"), t)
 
 
+_BOLD = re.compile(r"\*\*(?=\S)([^*\n]{1,300}?)(?<=\S)\*\*")
+
+
+def bold(t):
+    """把 **粗体** 转成 <b>粗体</b>。
+
+    题解里大量用 **关键词** 标注采分点，但 HTML 不认 Markdown，
+    不转换就会把星号原样显示出来。代码块内部不动（那里的 ** 可能是幂运算）。
+    """
+    if not t or "**" not in t:
+        return t
+    hold = []
+
+    def hide(m):
+        hold.append(m.group(0))
+        return "\x02B%d\x02" % (len(hold) - 1)
+
+    if 'class="codeblk"' in t:
+        t = re.sub(r'<div class="codeblk">.*?</div>', hide, t, flags=re.S)
+    t = _BOLD.sub(r"<b>\1</b>", t)
+    if hold:
+        t = re.sub(r"\x02B(\d+)\x02", lambda m: hold[int(m.group(1))], t)
+    return t
+
+
 def prep(t):
-    """统一文本预处理：代码块 → 数学区 < > 转义 → 落单 $ 修复。
+    """统一文本预处理：代码块 → **粗体** → 数学区 < > 转义 → 落单 $ 修复。
 
     顺序很关键：代码里的 < > 必须先变成 HTML 实体，不能走 \\lt \\gt 那条路；
     代码块先替换成占位符，避免 math_safe 动到代码里的 $。
+    粗体必须在 safe_tags 之前转换，这样 <b> 才能通过白名单。
     """
     if not t:
         return t
     t = expand_fences(t)
+    t = bold(t)
     t = safe_tags(t)
     if "$" not in t:
         return t
@@ -352,7 +393,7 @@ def build(subject_dir):
         q.setdefault("opts", [])
         if q["opts"] and q["t"] in ("fill", "judge"):
             q["t"] = "choice"           # 给了选项就是选择题
-        q["opts"] = [re.sub(r"^\$?\s*[A-Ha-h]\s*\$?\s*[:：.、]?\s*", "", o) for o in q["opts"]]
+        q["opts"] = [_strip_opt_label(o) for o in q["opts"]]
         q.setdefault("kp", [])
         q["kp"] = [k for k in q["kp"] if k in kid2kp] or [default_kp]
         q.setdefault("steps", "")
@@ -372,6 +413,16 @@ def build(subject_dir):
             fams.append({"n": len(idxs), "years": years, "ids": [out[i]["id"] for i in idxs]})
 
     # --- 知识点提醒：从详解首段提一句 ---
+    def clip(t, n):
+        """截断到 n 字，但不切断 $...$ 公式（切一半会留下孤立的 $，审计会报错）。"""
+        if len(t) <= n:
+            return t
+        cut = t[:n]
+        if cut.count("$") % 2:                 # 正好落在公式中间
+            j = t.find("$", n)                 # 往后补齐到这个公式结束
+            cut = t[:j + 1] if 0 < j - n < 40 else cut[:max(0, cut.rfind("$"))]
+        return cut.rstrip(" ：:，,。．、；;") + "…"
+
     def brief(kid):
         body = kid2kp[kid]["body"]
         m = re.search(r"<p>(.*?)</p>", body, re.S)
@@ -382,8 +433,8 @@ def build(subject_dir):
         t = re.sub(r"[：:，,。．、；;]{2,}", "：", t)
         t = t.strip(" ：:，,。．、；;")
         # 去掉知识点里的行首标签（「一句话：」「识别信号：」…），免得提醒读起来像半句话
-        t = re.sub(r"^(一句话|识别信号|怎么算|易错|核心|结论)\s*[：:]\s*", "", t)
-        return t[:80] + ("…" if len(t) > 80 else "")
+        t = re.sub(r"^(一句话|是什么|识别信号|怎么算|易错|核心结论|核心|结论|要求)\s*[：:]\s*", "", t)
+        return clip(t, 80)
 
     for q in out:
         for k in ("stem", "steps", "ans", "tip"):

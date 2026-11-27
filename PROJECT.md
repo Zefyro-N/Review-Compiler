@@ -36,7 +36,7 @@ steps_override.json ─┘         └─ 单文件：DATA 注入 + 20 个 woff2
 
 | 决策 | 理由 / 代价 |
 | --- | --- |
-| 折叠卡不预生成答案 HTML | 500 题预生成 → 60 万节点、10.5k 公式、切视图 4.5s。改为 `accBody()` 懒生成，实测 6.8k 节点、0.14k 公式、70ms（见 `reference/performance-baseline.md`） |
+| 折叠卡不预生成答案 HTML | 500 题预生成 → 60 万节点、10.5k 公式、切视图 4.5s。改为 `accBody()` 懒生成，实测 6.8k 节点、0.14k 公式、70ms（见 `skills/review-compiler/references/performance-baseline.md`） |
 | 列表 30 题一批 + IntersectionObserver | 一次全渲染会阻塞首屏；分页按钮打断阅读 |
 | 删掉「一键展开全部」 | 相当于全库重渲（8.5s），且与懒渲染哲学冲突。改为逐题展开 + 上一题/下一题 |
 | KaTeX `renderToString` 结果做 Map 缓存 | 矩阵/转置这类公式重复率极高，可省一半渲染时间 |
@@ -44,11 +44,11 @@ steps_override.json ─┘         └─ 单文件：DATA 注入 + 20 个 woff2
 | 不做搜索 | 用户明确要求；用「来源/题型/知识点/名词」四个入口替代 |
 | 不做自动判分 | 数学大题无法判分；改为自填分数 + 历史记录 |
 | 同型题用 bigram Jaccard 0.62 聚类 | 无需人工标注就能得到「同型 N 次 / 出现年份」，用于考频统计 |
-| 答案以复算为准，不以答案卷为准 | 实测答案卷会错（12 处），见 `reference/case-线性代数.md` |
+| 答案以复算为准，不以答案卷为准 | 实测答案卷会错（12 处），见 `skills/review-compiler/references/case-线性代数.md` |
 
 ## 4. 数据契约
 
-见 `skill/assets/schema.md`（字段逐条）。三个模块名固定：`QS` / `KPS` / `TERMS`。
+见 `skills/review-compiler/assets/schema.md`（字段逐条）。三个模块名固定：`QS` / `KPS` / `TERMS`。
 
 ## 5. 性能基线（改模板/构建器后必须复测）
 
@@ -74,11 +74,11 @@ steps_override.json ─┘         └─ 单文件：DATA 注入 + 20 个 woff2
 
 | 想改 | 位置 |
 | --- | --- |
-| 外观/配色/字号 | `skill/assets/template.html` 的 `:root` 与 CSS 段 |
+| 外观/配色/字号 | `skills/review-compiler/assets/template.html` 的 `:root` 与 CSS 段 |
 | 卡片结构、面板内容 | `template.html` 的 `card()` / `accBody()` |
-| id 规则、聚类阈值、`$` 修复 | `skill/assets/build.py` |
-| 新增校验项 | `skill/assets/audit.py`（静态）/ `audit_in_page.js`（浏览器） |
-| 内容标准（详解长度、结构） | `skill/SKILL.md` 第 5 节 + `reference/content-standard.md` |
+| id 规则、聚类阈值、`$` 修复 | `skills/review-compiler/assets/build.py` |
+| 新增校验项 | `skills/review-compiler/assets/audit.py`（静态）/ `audit_in_page.js`（浏览器） |
+| 内容标准（详解长度、结构） | `skills/review-compiler/SKILL.md` 第 5 节 + `skills/review-compiler/references/content-standard.md` |
 | 换科目 | 不需要改代码，只写 `config.json` + 数据 |
 
 ## 8. 验证状态（最近一次）

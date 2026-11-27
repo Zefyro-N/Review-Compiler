@@ -33,7 +33,7 @@ CONFIG = {
 BANK = r'''# -*- coding: utf-8 -*-
 """__SUBJECT__ 题目数据 · 第 1 批
 
-字段说明（完整契约见 skill/assets/schema.md）：
+字段说明（完整契约见 skills/review-compiler/assets/schema.md）：
   y      来源标签：年份（"2025-26-2"）或 "讲义" / "课件"
   paper  卷别："甲A" / "乙B" / ""（讲义题留空）
   t      题型：judge / choice / fill / big

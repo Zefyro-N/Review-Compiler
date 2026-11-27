@@ -29,10 +29,10 @@
 
 ```powershell
 # 1) 编译
-python skill/assets/build.py <科目目录>
+python skills/review-compiler/assets/build.py <科目目录>
 
 # 2) 静态审计（顺带报体积与字体数）
-python skill/assets/audit.py <科目目录>/Release/<slug>.html
+python skills/review-compiler/assets/audit.py <科目目录>/Release/<slug>.html
 
 # 3) 浏览器审计（跑 audit_in_page.js，会输出 domNodes / firstPaintCards / katexErrors）
 "C:/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --disable-gpu `

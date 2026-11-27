@@ -1,0 +1,42 @@
+{
+  "name": "review-compiler",
+  "version": "1.0.0",
+  "description": "把历年卷/讲义编译成单文件离线题库网页的 Pi skill：逐题详解、知识点、公式表、按来源与题型筛选、配图自动裁切、性能与自包含审计。",
+  "keywords": [
+    "pi-package",
+    "pi-skill",
+    "skills",
+    "exam",
+    "quiz",
+    "katex",
+    "offline"
+  ],
+  "license": "MIT",
+  "author": "Zefyro-N <https://github.com/Zefyro-N>",
+  "homepage": "https://github.com/Zefyro-N/Review-Compiler",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Zefyro-N/Review-Compiler.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Zefyro-N/Review-Compiler/issues"
+  },
+  "files": [
+    "skills/",
+    "tools/",
+    "examples/",
+    "README.md",
+    "PROJECT.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "AUTHORS"
+  ],
+  "pi": {
+    "skills": [
+      "./skills"
+    ]
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

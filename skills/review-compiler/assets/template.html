@@ -70,6 +70,19 @@ input{font-family:inherit;font-size:1rem;color:inherit}
   font-size:.76rem;color:var(--text-2);white-space:nowrap;max-width:46%;overflow:hidden;text-overflow:ellipsis}
 .fbtn:hover{border-color:var(--primary);color:var(--primary)}
 .fbtn.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+/* 回到顶部（滚动后出现，右下角固定；手机上同样可用） */
+#toTop{position:fixed;right:16px;bottom:22px;z-index:60;width:44px;height:44px;border-radius:50%;
+  border:1px solid var(--border-strong);background:var(--card);color:var(--primary);
+  box-shadow:0 4px 14px rgba(0,0,0,.13);display:flex;align-items:center;justify-content:center;
+  font-size:17px;line-height:1;cursor:pointer;opacity:0;transform:translateY(10px) scale(.9);
+  pointer-events:none;transition:opacity .18s ease,transform .18s ease}
+#toTop.on{opacity:1;transform:none;pointer-events:auto}
+#toTop:hover{border-color:var(--primary);box-shadow:0 6px 18px rgba(26,75,122,.22)}
+#toTop:active{transform:scale(.94)}
+/* 手机上有固定底栏（约 56px + 安全区），按钮要抬到底栏上方，避免遮挡导航 */
+@media(max-width:899px){#toTop{bottom:calc(58px + env(safe-area-inset-bottom))}}
+@media(max-width:560px){#toTop{right:12px;width:40px;height:40px;font-size:16px}}
+@media(prefers-reduced-motion:reduce){#toTop{transition:none}}
 @media(max-width:560px){
   .fbar{gap:5px;padding-bottom:6px}
   .sel{flex:1 1 0;min-width:0;max-width:none}
@@ -82,6 +95,14 @@ input{font-family:inherit;font-size:1rem;color:inherit}
 @media(min-width:900px){.wrap{max-width:920px;padding:18px 20px 60px}}
 .head{display:flex;align-items:center;gap:8px;font-size:.78rem;color:var(--text-2);margin:2px 0 10px;flex-wrap:wrap}
 .head b{color:var(--primary);font-variant-numeric:tabular-nums}
+/* 按试卷来源分组的小标题 */
+.grp{display:flex;align-items:baseline;gap:8px;margin:20px 0 9px;padding:0 2px;font-size:.8rem;color:var(--text)}
+.grp:first-child{margin-top:2px}
+.grp>span{font-weight:700;letter-spacing:.2px}
+.grp>span::before{content:'';display:inline-block;width:3px;height:12px;border-radius:2px;
+  background:var(--primary);margin-right:7px;vertical-align:-1px}
+.grp>em{font-style:normal;font-size:.72rem;color:var(--text-3)}
+.grp>i{flex:1;height:1px;background:var(--border);font-style:normal}
 .mb{font-size:.74rem;padding:4px 10px;border-radius:4px;border:1px solid var(--border-strong);color:var(--text-2);background:var(--card)}
 .mb:hover{border-color:var(--primary);color:var(--primary)}
 .mb.on{background:var(--primary);border-color:var(--primary);color:#fff}
@@ -159,23 +180,12 @@ input{font-family:inherit;font-size:1rem;color:inherit}
   font-size:.86rem;margin-top:10px}
 .back{font-size:.76rem;color:var(--primary);margin-bottom:8px;display:inline-block}
 
-/* 名词速查 */
+/* 公式表 */
 .term h2 .alias{font-size:.72rem;color:var(--text-3);font-weight:400;margin-left:6px}
 .term .body{font-size:.92rem;margin-top:2px}
 .term .tformula{margin:9px 0 4px;padding:8px 12px;background:var(--bg-soft);border-left:3px solid var(--accent);
   border-radius:4px;overflow-x:auto;font-size:.95rem}
 .term .row{margin-top:8px}
-
-/* 组卷 */
-.sheetbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.pick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
-.pick button{font-size:.78rem;padding:4px 11px;border-radius:4px;border:1px solid var(--border);
-  background:var(--bg-soft);color:var(--text-2)}
-.pick button.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
-.scorebox{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:12px}
-.scorebox input{width:80px;padding:5px 8px;border:1px solid var(--border-strong);border-radius:4px;
-  font-family:var(--mono);text-align:center}
-.big{font-size:1.15rem;font-weight:700;color:var(--primary)}
 
 /* 底栏 */
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;background:var(--card);
@@ -238,12 +248,11 @@ hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
     <nav class="nav" id="nav">
       <button data-v="bank" class="on"><span class="ic">题</span><span>题库</span></button>
       <button data-v="kp"><span class="ic">点</span><span>知识点</span></button>
-      <button data-v="term"><span class="ic">名</span><span>名词</span></button>
-      <button data-v="exam"><span class="ic">卷</span><span>组卷</span></button>
-      <button data-v="lib"><span class="ic">解</span><span>详解</span></button>
+      <button data-v="term"><span class="ic">名</span><span>公式表</span></button>
     </nav>
   </div>
   <div class="fbar" id="fbar"></div>
+  <button id="toTop" title="回到顶部" aria-label="回到顶部">↑</button>
 </header>
 
 <main class="wrap" id="main"></main>
@@ -284,7 +293,10 @@ const MIT_TEXT = 'MIT License\n\nCopyright (c) ' + YEAR + ' ' + (AUTHOR || '（�
 'SOFTWARE.\n';
 const PAGE = 30;                     // 一次渲染多少张卡
 const TAGS = [...new Set(Q.map(q=>q.tag).filter(Boolean))];
-const state = {v:'bank', type:'all', kp:'all', fs:15,
+/* 来源（真题年份）→ 试卷代号，用于下拉与分组标题 */
+const POF = {}; Q.forEach(q => { if (!POF[q.y]) POF[q.y] = q.paper || ''; });
+const ylabel = y => y + (POF[y] ? ' ' + POF[y] : '');
+const state = {v:'bank', type:'all', year:'all', kp:'all', fs:15,
   sheet:null, marks:{}, history:[], term:'', kpd:null, arr:[], shown:0, origin:null, y:0, backV:null};
 
 /* ---------- 工具 ---------- */
@@ -409,6 +421,7 @@ function scrollCard(el){
 /* ---------- 题库列表：30 题一屏 + 滚到底续 ---------- */
 function filterQ(){
   let arr = Q;
+  if (state.year !== 'all') arr = arr.filter(q=>q.y===state.year);
   if (state.type !== 'all') arr = arr.filter(q=>q.t===state.type);
   if (state.kp !== 'all') arr = arr.filter(q=>q.kp.indexOf(state.kp)>=0);
   return arr;
@@ -422,16 +435,30 @@ function headInfo(){
   const el = $('#lhead'); if (!el) return;
   const n = state.arr.length, s = Math.min(state.shown, n);
   el.innerHTML = '<span>共 <b>'+n+'</b> 题'+(n&&s<n?'（已显示 '+s+'）':'')+'</span>' +
+    (state.year!=='all'?'<span>来源 '+esc(ylabel(state.year))+'</span>':'') +
     (state.type!=='all'?'<span>题型 '+TN[state.type]+'</span>':'') +
     (state.kp!=='all'?'<span>知识点 '+esc(kpName(state.kp))+'</span>':'');
+}
+function grpHead(y){
+  const n = Q.filter(q=>q.y===y).length;
+  const d = document.createElement('div');
+  d.className = 'grp';
+  d.innerHTML = '<span>'+esc(ylabel(y))+'</span><em>'+n+' 题</em><i></i>';
+  return d;
 }
 function more(){
   const list = $('#list');
   if (!list){ state.shown = state.arr.length; return; }   // 非列表视图：视为已全部渲染
   const start = state.shown, end = Math.min(start+PAGE, state.arr.length);
   if (end <= start) return;
+  const grp = state.year === 'all';          // 未筛来源时，按试卷分段显示
+  let lastY = start > 0 ? state.arr[start-1].y : null;
   const tmp = document.createElement('div');
-  tmp.innerHTML = state.arr.slice(start,end).map(q=>card(q)).join('');
+  state.arr.slice(start,end).forEach(q=>{
+    if (grp && q.y !== lastY){ tmp.appendChild(grpHead(q.y)); lastY = q.y; }
+    const d = document.createElement('div'); d.innerHTML = card(q);
+    if (d.firstChild) tmp.appendChild(d.firstChild);
+  });
   tex(tmp);
   while (tmp.firstChild) list.appendChild(tmp.firstChild);
   state.shown = end;
@@ -464,14 +491,21 @@ function fbar(){
   const el = $('#fbar'); if (!el) return;
   if (state.v !== 'bank'){ el.style.display='none'; el.innerHTML=''; return; }
   el.style.display = '';
-  let h = '<label class="sel"><span>题型</span><select id="fType">';
-  h += '<option value="all"'+(state.type==='all'?' selected':'')+'>全部（'+Q.length+'）</option>';
+  let h = '<label class="sel"><span>来源</span><select id="fYear">';
+  h += '<option value="all"'+(state.year==='all'?' selected':'')+'>全部（'+Q.length+'）</option>';
+  YEARS.forEach(y=>{ const c = Q.filter(q=>q.y===y).length;
+    h += '<option value="'+y+'"'+(state.year===y?' selected':'')+'>'+esc(ylabel(y))+'（'+c+'）</option>'; });
+  h += '</select></label>';
+  h += '<label class="sel"><span>题型</span><select id="fType">';
+  h += '<option value="all"'+(state.type==='all'?' selected':'')+'>全部</option>';
   TYPE_ORDER.forEach(t=>{ const c = Q.filter(q=>q.t===t).length; if (!c) return;
     h += '<option value="'+t+'"'+(state.type===t?' selected':'')+'>'+TN[t]+'（'+c+'）</option>'; });
   h += '</select></label>';
   if (state.kp !== 'all') h += '<button class="fbtn on" data-act="clearp">'+esc(kpName(state.kp))+' ✕</button>';
-  if (state.type!=='all'||state.kp!=='all') h += '<button class="fbtn" data-act="reset">重置</button>';
+  if (state.year!=='all'||state.type!=='all'||state.kp!=='all') h += '<button class="fbtn" data-act="reset">重置</button>';
   el.innerHTML = h;
+  const s1 = $('#fYear');
+  if (s1) s1.onchange = ()=>{ state.year = s1.value; render(); };
   const s2 = $('#fType');
   if (s2) s2.onchange = ()=>{ state.type = s2.value; render(); };
 }
@@ -516,11 +550,11 @@ function backToOrigin(){
   if (el){ openCard(el, true); el.classList.add('cur'); setTimeout(()=>el.classList.remove('cur'), 2000); }
 }
 
-/* ---------- 视图：名词速查 ---------- */
+/* ---------- 视图：公式表 ---------- */
 function termView(){
   const q = state.term || '';
-  let h = '<div class="head"><span>名词速查 · 共 <b>'+DATA.terms.length+'</b> 个名词</span><span style="flex:1"></span><span>输一个词，看一句话解释 + 公式 + 对应题目</span></div>';
-  h += '<div class="sbar"><input id="tq" placeholder="如：极大无关组 / 秩 / 伴随矩阵 / 特征值 / 正交 / 克拉默" value="'+esc(q)+'"><span class="n" id="tn"></span></div>';
+  let h = '<div class="head"><span>公式表 · 共 <b>'+DATA.terms.length+'</b> 条公式</span><span style="flex:1"></span><span>输关键词（如 高斯、安培、洛伦兹、电势）查公式与符号含义</span></div>';
+  h += '<div class="sbar"><input id="tq" placeholder="如：库仑 / 高斯 / 安培 / 洛伦兹 / 电势 / 电容 / 感应 / 相对论" value="'+esc(q)+'"><span class="n" id="tn"></span></div>';
   h += '<div id="tlist"></div>';
   $('#main').innerHTML = h;
   renderTerms();
@@ -536,13 +570,17 @@ function renderTerms(){
   });
   const tn = document.querySelector('#tn'); if (tn) tn.textContent = arr.length + ' 个';
   let h = '';
-  if (!arr.length) h = '<div class="muted">没有匹配的名词，换个关键词试试（如「秩」「逆」「特征」「极大」「正交」）</div>';
+  if (!arr.length) h = '<div class="muted">没有匹配的公式，换个关键词试试（如「高斯」「安培」「洛伦兹」「电势」「相对论」）</div>';
   arr.forEach(t=>{
     const c = Q.filter(x => x.kp.indexOf(t.kp) >= 0).length;
     h += '<div class="kpwrap term">';
     h += '<h2>' + esc(t.t) + (t.a && t.a.length ? ' <span class="alias">' + esc(t.a.join(' / ')) + '</span>' : '') + '</h2>';
     h += '<div class="body">' + esc(t.d) + '</div>';
-    if (t.f) h += '<div class="tformula">' + t.f + '</div>';
+    if (t.f){
+      // f 里存的是「不带 $ 的纯公式」，这里统一包成行间公式交给 KaTeX 渲染
+      const ff = String(t.f).trim().replace(/^\$+/, '').replace(/\$+$/, '');
+      h += '<div class="tformula">$$' + ff + '$$</div>';
+    }
     h += '<div class="row">';
     h += '<button class="kp" data-act="kpq" data-kp="' + t.kp + '">知识点：' + esc(kpName(t.kp)) + ' ›</button>';
     h += '<button class="kp" data-act="kpq" data-kp="' + t.kp + '">相关题目 ' + c + ' 道 ›</button>';
@@ -550,90 +588,6 @@ function renderTerms(){
   });
   const el = document.querySelector('#tlist');
   if (el) { el.innerHTML = h; tex(el); }
-}
-
-/* ---------- 视图：随机组卷 ---------- */
-const SHEET_SPEC = [
-  {k:'big',   name:'计算与证明大题', n:6, score:54},
-  {k:'judge', name:'判断题',        n:5, score:10},
-  {k:'choice',name:'单项选择题',    n:6, score:18},
-  {k:'fill',  name:'填空题',        n:6, score:18},
-];
-function examView(){
-  let h = '<div class="head"><span>随机组卷：按真实卷型抽题</span></div>';
-  h += '<div class="kpwrap"><h2>组卷设置</h2><div class="pick" id="scope">';
-  h += '<button data-scope="all" class="on">全部年份</button>';
-  YEARS.forEach(y=>{ h += '<button data-scope="'+y+'">'+y+'</button>'; });
-  h += '</div><p style="font-size:.84rem;color:var(--text-2)">默认卷型：判断 5 题（10 分）+ 单选 6 题（18 分）+ 填空 6 题（18 分）+ 大题 6 题（54 分），满分 100，限时 120 分钟。抽不满时自动用可用题数。</p>';
-  h += '<div class="row"><button class="btn p" data-act="gen">生成一份试卷</button></div></div>';
-  if (state.sheet) h += renderSheet();
-  $('#main').innerHTML = h; tex($('#main'));
-  state.scope = state.scope || 'all';
-  document.querySelectorAll('[data-scope]').forEach(x=>x.classList.toggle('on', x.dataset.scope===state.scope));
-}
-function renderSheet(){
-  const s = state.sheet;
-  let h = '<div class="scorebox"><div class="row" style="margin-top:0">';
-  h += '<span class="big">模拟卷</span><span style="color:var(--text-3);font-size:.82rem">'+s.items.length+' 题 · 满分 100</span>';
-  h += '<span style="flex:1"></span>';
-  h += '<span style="font-size:.84rem;color:var(--text-2)">我的得分</span>';
-  h += '<input id="myscore" type="number" min="0" max="100" value="'+(state.marks.total!=null?state.marks.total:'')+'">';
-  h += '<span style="font-size:.84rem;color:var(--text-2)">/ 100</span></div>';
-  h += '<div class="row"><button class="btn" data-act="save">保存本次成绩</button>';
-  h += '<button class="btn" data-act="gen">换一套</button></div>';
-  if (state.history && state.history.length) h += '<div style="font-size:.8rem;color:var(--text-3);margin-top:6px">历史：'+state.history.slice(-5).map(x=>x.t+' 得 '+x.s+' 分（'+x.n+' 题）').join('；')+'</div>';
-  h += '</div>';
-  h += s.items.map((q,i)=>{
-    const score = s.scores[i];
-    return '<div class="head" style="margin:14px 0 6px"><span><b>第 '+(i+1)+' 题</b>（'+TN[q.t]+'，'+score+' 分）</span></div>'+card(q, {no:i+1});
-  }).join('');
-  return h;
-}
-function genSheet(){
-  const scope = state.scope && state.scope!=='all' ? [state.scope] : null;
-  const pool = Q.filter(q => !scope || scope.indexOf(q.y)>=0);
-  const items = [], scores = [];
-  SHEET_SPEC.forEach(spec=>{
-    let cand = pool.filter(q=>q.t===spec.k);
-    if (!cand.length) return;
-    const n = Math.min(spec.n, cand.length);
-    const per = +(spec.score / spec.n).toFixed(1);
-    const used = {}, pick = [];
-    const shuffled = cand.slice().sort(()=>Math.random()-0.5);
-    for (const q of shuffled){
-      const key = q.kp[0] || 'x';
-      if ((used[key]||0) >= 2) continue;
-      used[key] = (used[key]||0)+1; pick.push(q);
-      if (pick.length>=n) break;
-    }
-    for (const q of shuffled){ if (pick.length>=n) break; if (pick.indexOf(q)<0) pick.push(q); }
-    pick.forEach(q=>{ items.push(q); scores.push(per); });
-  });
-  state.sheet = {items, scores};
-  state.arr = items; state.shown = items.length;
-  examView();
-}
-function saveScore(){
-  const v = +(document.getElementById('myscore')||{}).value || 0;
-  state.marks.total = v;
-  state.history = state.history || [];
-  if (state.sheet) state.history.push({t:new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}), s:v, n:state.sheet.items.length});
-  persist();
-  examView();
-}
-
-/* ---------- 视图：知识点详解库 ---------- */
-function libView(){
-  let h = '<div class="head"><span>知识点详解（与题目里的「详解」按钮一一对应）</span></div>';
-  const secs = {};
-  DATA.kp.forEach(k=>{ (secs[k.sec]=secs[k.sec]||[]).push(k); });
-  Object.keys(secs).forEach(sec=>{
-    h += '<div class="kpwrap"><h2>'+esc(sec)+'</h2></div>';
-    secs[sec].forEach(k=>{
-      h += '<div class="kpwrap" id="kp-'+k.id+'"><h2>'+esc(k.title)+'</h2><div class="body">'+k.body+'</div></div>';
-    });
-  });
-  $('#main').innerHTML = h; tex($('#main'));
 }
 
 /* ---------- 视图：关于 / 版权与许可 ---------- */
@@ -644,7 +598,7 @@ function aboutPage(){
        '　<b>年份：</b>' + YEAR + '</p>';
   h += '<p><b>内容：</b>共 ' + Q.length + ' 题' +
        (DATA.meta && DATA.meta.content ? '（' + DATA.meta.content + '）' : '') +
-       '，每题含答案、详细步骤、知识点提醒与考点跳转；另含 ' + DATA.kp.length + ' 个知识点详解、' + DATA.terms.length + ' 条名词速查与随机组卷。</p>';
+       '，每题含答案、详细步骤、知识点提醒与考点跳转；另含按课本章节整理的 ' + DATA.kp.length + ' 个知识点与 ' + DATA.terms.length + ' 条常用公式。</p>';
   h += '<p><b>制作：</b>' + (AUTHOR ? '题目整理、详解撰写、公式校对与页面代码均由 ' + AUTHOR + ' 完成；' : '') +
        '数值答案经逐题数学复核，与答案卷不一致处已在题解中注明。</p>';
   h += '<p><b>许可：</b>MIT License —— 可自由使用、修改、再分发，保留版权声明即可。</p>';
@@ -672,14 +626,12 @@ document.addEventListener('click', e=>{
     if (act==='kpback'){ state.kpd = null; render(); window.scrollTo(0,0); return; }
     if (act==='back'){ backToOrigin(); return; }
     if (act==='clearp'){ state.kp='all'; render(); return; }
-    if (act==='reset'){ state.kp='all'; state.type='all'; render(); return; }
+    if (act==='reset'){ state.kp='all'; state.type='all'; state.year='all'; render(); return; }
     if (act==='prev'){ gotoAdj(b, -1); return; }
     if (act==='next'){ gotoAdj(b, 1); return; }
     if (act==='about'){ if (state.v!=='about') state.backV = state.v; state.v='about'; render(); return; }
     if (act==='backhome'){ state.v = state.backV || 'bank'; state.backV = null; render(); window.scrollTo(0,0); return; }
     if (act==='copy'){ doCopy(b); return; }
-    if (act==='gen'){ genSheet(); return; }
-    if (act==='save'){ saveScore(); return; }
   }
   const sc = e.target.closest('[data-scope]');
   if (sc){ state.scope = sc.dataset.scope;
@@ -687,6 +639,21 @@ document.addEventListener('click', e=>{
   const nav = e.target.closest('#nav button');
   if (nav){ state.v = nav.dataset.v; state.kpd = null; render(); window.scrollTo(0,0); persist(); return; }
 });
+/* 回到顶部：滚动超过一屏才出现 */
+(function(){
+  const btn = document.getElementById('toTop');
+  if (!btn) return;
+  let queued = false;
+  const sync = () => { btn.classList.toggle('on', window.scrollY > 480); queued = false; };
+  addEventListener('scroll', () => { if (!queued){ queued = true; requestAnimationFrame(sync); } }, {passive:true});
+  btn.addEventListener('click', () => {
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top:0, behavior: reduce ? 'auto' : 'smooth'});
+    btn.blur();
+  });
+  sync();
+})();
+
 $('#fontBtn').addEventListener('click', ()=>{
   const F=[14,15,16,17,19]; state.fs = F[(F.indexOf(state.fs)+1)%F.length];
   document.documentElement.style.fontSize = state.fs+'px'; persist();
@@ -728,8 +695,6 @@ function render(){
   if (state.v==='bank') bankView();
   else if (state.v==='kp'){ if (state.kpd) kpQuestions(state.kpd); else kpView(); }
   else if (state.v==='term') termView();
-  else if (state.v==='exam') examView();
-  else if (state.v==='lib') libView();
   else if (state.v==='about') aboutPage();
 }
 
@@ -737,7 +702,7 @@ function render(){
 const SKEY = 'linalg-bank-v2';
 function persist(){
   try{ localStorage.setItem(SKEY, JSON.stringify({
-    fs:state.fs, v:state.v, type:state.type, kp:state.kp, history:state.history||[],
+    fs:state.fs, v:state.v, type:state.type, year:state.year, kp:state.kp, history:state.history||[],
     y:Math.round(window.scrollY), n:state.shown
   })); }catch(e){}
 }
@@ -749,14 +714,17 @@ try{
   if (r.history) state.history = r.history;
   if (r.v) state.v = r.v;
   if (r.type) state.type = r.type;
+  if (r.year) state.year = r.year;
   if (r.kp) state.kp = r.kp;
   restY = r.y || 0; restN = r.n || 0;
 }catch(e){}
 
 /* 兜底：旧版本存档或异常值不合法时回到题库 */
-if (['bank','kp','term','exam','lib','about'].indexOf(state.v) < 0) state.v = 'bank';
+if (['bank','kp','term','about'].indexOf(state.v) < 0) state.v = 'bank';
 if (state.kpd && !KP[state.kpd]) state.kpd = null;
 if (state.kp !== 'all' && !KP[state.kp]) state.kp = 'all';
+if (state.year !== 'all' && YEARS.indexOf(state.year) < 0) state.year = 'all';
+if (state.type !== 'all' && TYPE_ORDER.indexOf(state.type) < 0) state.type = 'all';
 
 /* 没有配置作者时就隐藏顶栏徽标（工具使用者不必署他人的名） */
 document.querySelectorAll('.sig').forEach(function(el){ if (!AUTHOR) el.style.display = 'none'; else el.textContent = AUTHOR; });
