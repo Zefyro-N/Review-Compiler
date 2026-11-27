@@ -1,6 +1,6 @@
 # 交付前检查清单（可逐条执行）
 
-把 `<SKILL>` 换成 skill 目录（例如 `E:/Code/Review-Compiler/skill`），`<PROJ>` 换成科目目录。
+把 `<SKILL>` 换成 skill 目录（例如 `<仓库>/skills/review-compiler`），`<PROJ>` 换成科目目录。
 
 ---
 
