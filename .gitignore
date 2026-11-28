@@ -12,6 +12,13 @@ Thumbs.db
 logs/
 *.swp
 
+# Node
+node_modules/
+dist/
+coverage/
+.npm/
+*.tsbuildinfo
+
 # 已有
 __pycache__/
 *.pyc
@@ -19,8 +26,5 @@ __pycache__/
 _t/
 _selftest/
 *.bak-*
-
-# Pi package / 本项目
-node_modules/
 package-lock.json
 *.tar.gz
