@@ -189,6 +189,44 @@ input{font-family:inherit;font-size:1rem;color:inherit}
 .term .row{margin-top:8px}
 
 /* 底栏 */
+/* ---------- 考点精讲 ---------- */
+.gbar{display:flex;gap:6px;overflow-x:auto;padding:8px 0 9px;-webkit-overflow-scrolling:touch;
+  position:sticky;top:var(--hh,0px);z-index:40;background:var(--bg);scrollbar-width:none;
+  box-shadow:0 6px 8px -8px rgba(0,0,0,.35)}
+.gbar::-webkit-scrollbar{display:none}
+.gbar button{flex:none;font-size:.76rem;padding:5px 11px;border-radius:999px;border:1px solid var(--border);
+  background:var(--card);color:var(--text-2);white-space:nowrap}
+.gbar button.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
+.gdoc{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:18px 20px 22px}
+.gdoc h1{font-size:1.16rem;margin:0 0 4px;line-height:1.4}
+.gdoc .gsec{font-size:.7rem;color:var(--text-3);margin-bottom:14px}
+.gdoc h2{font-size:.98rem;margin:22px 0 8px;padding-left:9px;border-left:3px solid var(--primary);line-height:1.5}
+.gdoc h3{font-size:.9rem;margin:16px 0 6px;color:var(--text-2)}
+.gdoc p{margin:0 0 9px;line-height:1.78}
+.gdoc ul,.gdoc ol{margin:0 0 10px;padding-left:22px;line-height:1.78}
+.gdoc li{margin:3px 0}
+.gdoc .tscroll{overflow-x:auto;margin:10px 0 12px;-webkit-overflow-scrolling:touch}
+.gdoc table{border-collapse:collapse;width:100%;font-size:.84rem}
+.gdoc th,.gdoc td{border:1px solid var(--border);padding:6px 9px;text-align:left;vertical-align:top}
+.gdoc th{background:var(--bg-soft);font-weight:700}
+.gdoc blockquote{margin:10px 0;padding:8px 12px;border-left:3px solid var(--accent);
+  background:var(--bg-soft);border-radius:0 4px 4px 0;color:var(--text-2);font-size:.88rem}
+.gdoc blockquote p:last-child{margin:0}
+.gdoc .qref{display:inline-block;font-family:var(--mono);font-size:.76rem;padding:0 6px;border-radius:4px;
+  background:rgba(16,120,90,.12);color:#0f7a5a;border:1px solid rgba(16,120,90,.28);cursor:pointer;text-decoration:none}
+.gdoc .qref:hover{background:rgba(16,120,90,.2)}
+.gtoc{margin:0 0 16px;padding:10px 14px;background:var(--bg-soft);border-radius:6px;font-size:.82rem}
+.gtoc b{display:block;margin-bottom:6px;color:var(--text-2);font-size:.74rem;letter-spacing:.5px}
+.gtoc a{display:inline-block;margin:0 12px 4px 0;color:var(--primary);text-decoration:none;border-bottom:1px dashed transparent}
+.gtoc a:hover{border-bottom-color:var(--primary)}
+.gact{display:flex;gap:8px;margin-top:18px;padding-top:14px;border-top:1px dashed var(--border);flex-wrap:wrap}
+@media (max-width:640px){
+  .gdoc{padding:14px 13px 18px;border-radius:6px}
+  .gdoc h2{font-size:.94rem}
+  /* 手机：表格横向滑动而不是把每列压成一条竖线 */
+  .gdoc .tscroll table{min-width:520px;font-size:.8rem}
+  .gdoc table th,.gdoc table td{padding:6px 8px}
+}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;background:var(--card);
   border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 12px rgba(15,40,70,.07)}
 .nav button{flex:1;padding:6px 0 5px;font-size:.66rem;color:var(--text-3);border-top:2px solid transparent;
@@ -228,8 +266,9 @@ pre.code.snippet{margin:8px 0;padding:10px 12px;background:var(--bg-soft);color:
   overflow-x:auto;tab-size:4;-webkit-overflow-scrolling:touch}
 /* 窄屏：代码换行而不横向藏起来——手机上横向滚动等于看不全 */
 @media (max-width:640px){
-  .codeblk pre.code{font-size:.76rem;padding:10px 10px}
-  .codeblk pre.code code{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+  .codeblk pre.code{font-size:.76rem;padding:34px 10px 10px}
+  .codeblk .cpy{top:6px;right:6px}
+  .codeblk pre.code code{white-space:pre-wrap;overflow-wrap:break-word;word-break:normal}
   pre.code.snippet{font-size:.74rem;padding:9px 10px}
 }
 .cpy{position:absolute;top:6px;right:6px;z-index:2;font-size:.68rem;padding:3px 9px;border-radius:4px;
@@ -271,6 +310,7 @@ hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
     <nav class="nav" id="nav">
       <button data-v="bank" class="on"><span class="ic">题</span><span>题库</span></button>
       <button data-v="kp"><span class="ic">点</span><span>知识点</span></button>
+      <button data-v="guide" id="navGuide"><span class="ic">讲</span><span>考点精讲</span></button>
       <button data-v="term" id="navTerm"><span class="ic">名</span><span>公式表</span></button>
     </nav>
   </div>
@@ -380,6 +420,8 @@ const YEARS = [...new Set(Q.map(q=>q.y))];
 function kpName(id){ return KP[id] ? KP[id].title : id; }
 function kpSec(id){ return KP[id] ? KP[id].sec : ''; }
 function hdrH(){ const t=document.querySelector('.topbar'); return t ? t.offsetHeight : 110; }
+function syncHH(){ document.documentElement.style.setProperty('--hh', hdrH()+'px'); }
+syncHH(); addEventListener('resize', syncHH);
 
 /* ---------- 题卡（折叠态只出题干，答案区留空、点开才生成） ---------- */
 function card(q, opt){
@@ -556,7 +598,10 @@ function kpQuestions(id){
   const backAct = state.origin ? 'back' : 'kpback';
   const backTxt = state.origin ? '← 返回题目' : '← 返回知识点列表';
   let h = '<button class="back" data-act="'+backAct+'">'+backTxt+'</button>';
-  h += '<div class="kpwrap"><h2>'+esc(k.title)+'</h2><div class="sec">'+esc(k.sec)+'</div><div class="body">'+k.body+'</div></div>';
+  h += '<div class="kpwrap"><h2>'+esc(k.title)+'</h2><div class="sec">'+esc(k.sec)+'</div><div class="body">'+k.body+'</div>';
+  const gch = (DATA.guide||[]).find(c=>c.kp.indexOf(id)>=0);
+  if (gch) h += '<div style="margin-top:10px"><button class="btn" data-act="goid" data-id="'+gch.id+'">看考点精讲：'+esc(gch.title)+' ›</button></div>';
+  h += '</div>';
   const arr = Q.filter(q=>q.kp.indexOf(id)>=0);
   state.arr = arr; state.shown = arr.length;
   h += '<div class="head"><span>本知识点相关真题 <b>'+arr.length+'</b> 道</span></div>';
@@ -573,6 +618,56 @@ function backToOrigin(){
   if (i >= 0) while (state.shown <= i && state.shown < state.arr.length && g++ < 200) more();
   const el = document.getElementById('q-'+from);
   if (el){ openCard(el, true); el.classList.add('cur'); setTimeout(()=>el.classList.remove('cur'), 2000); }
+}
+
+/* ---------- 视图：考点精讲 ---------- */
+function guideView(){
+  const G = DATA.guide || [];
+  const cur = G.find(c=>c.id===state.gd) || G[0];
+  if (!cur){ $('#main').innerHTML = '<div class="head">还没有讲义</div>'; return; }
+  state.gd = cur.id;
+  let h = '<div class="gbar">';
+  G.forEach(c=>{ h += '<button data-act="gch" data-id="'+c.id+'"'+(c.id===cur.id?' class="on"':'')+'>'+esc(c.title)+'</button>'; });
+  h += '</div>';
+  h += '<div class="gdoc">';
+  h += '<h1>'+esc(cur.title)+'</h1>';
+  const cnt = Q.filter(q=>q.kp.some(k=>cur.kp.indexOf(k)>=0)).length;
+  h += '<div class="gsec">'+(cur.sec?esc(cur.sec)+' · ':'')+'关联题目 '+cnt+' 道</div>';
+  if (cur.intro) h += '<div class="gintro">'+cur.intro+'</div>';
+  if (cur.subs.length){
+    h += '<div class="gtoc"><b>本篇目录</b>';
+    cur.subs.forEach((s2,i)=>{ h += '<a href="#'+s2.id+'" data-act="ganchor" data-id="'+s2.id+'">'+(i+1)+'. '+esc(s2.title)+'</a>'; });
+    h += '</div>';
+    cur.subs.forEach(s2=>{
+      h += '<h2 id="'+s2.id+'">'+esc(s2.title)+'</h2>' + s2.html;
+    });
+  }
+  h += '<div class="gact">';
+  if (cnt) h += '<button class="btn" data-act="gkpq" data-kp="'+(cur.kp[0]||'')+'">看这 ' + cnt + ' 道相关题目 ›</button>';
+  const i = G.findIndex(c=>c.id===cur.id);
+  if (i > 0) h += '<button class="btn" data-act="gch" data-id="'+G[i-1].id+'">‹ 上一章</button>';
+  if (i < G.length-1) h += '<button class="btn" data-act="gch" data-id="'+G[i+1].id+'">下一章 ›</button>';
+  h += '</div></div>';
+  $('#main').innerHTML = h;
+  tex($('#main'));
+}
+
+/* 从讲义里的 [[q:id]] 跳到题库并展开该题 */
+function gotoQ(id){
+  const q = Q.find(x=>x.id===id);
+  if (!q) return;
+  state.v = 'bank'; state.origin = id; state.kpd = null;
+  if (state.year !== 'all' && q.y !== state.year) state.year = 'all';
+  if (state.type !== 'all' && q.t !== state.type) state.type = 'all';
+  if (state.kp !== 'all' && q.kp.indexOf(state.kp) < 0) state.kp = 'all';
+  render();
+  const arr = state.arr || [];
+  const i = arr.findIndex(x=>x.id===id);
+  let g = 0;
+  if (i >= 0) while (state.shown <= i && state.shown < arr.length && g++ < 200) more();
+  const el = document.getElementById('q-'+id);
+  if (el){ openCard(el, true); el.classList.add('cur'); setTimeout(()=>el.classList.remove('cur'), 2000);
+    window.scrollTo({top: el.getBoundingClientRect().top + window.scrollY - 70, behavior:'smooth'}); }
 }
 
 /* ---------- 视图：公式表 ---------- */
@@ -657,7 +752,15 @@ document.addEventListener('click', e=>{
     if (act==='about'){ if (state.v!=='about') state.backV = state.v; state.v='about'; render(); return; }
     if (act==='backhome'){ state.v = state.backV || 'bank'; state.backV = null; render(); window.scrollTo(0,0); return; }
     if (act==='copy'){ doCopy(b); return; }
+    if (act==='gch'){ state.gd = b.dataset.id; state.v='guide'; render(); window.scrollTo(0,0); persist(); return; }
+    if (act==='ganchor'){ const t=document.getElementById(b.dataset.id);
+      if (t) window.scrollTo({top:t.getBoundingClientRect().top+window.scrollY-64, behavior:'smooth'}); return; }
+    if (act==='gkpq'){ const kp=b.dataset.kp; if (!kp) return;
+      state.v='kp'; state.kpd=kp; render(); window.scrollTo(0,0); return; }
+    if (act==='goid'){ state.v='guide'; state.gd=b.dataset.id; render(); window.scrollTo(0,0); persist(); return; }
   }
+  const qr = e.target.closest('.qref[data-goto]');
+  if (qr){ e.preventDefault(); gotoQ(qr.dataset.goto); return; }
   const sc = e.target.closest('[data-scope]');
   if (sc){ state.scope = sc.dataset.scope;
     document.querySelectorAll('[data-scope]').forEach(x=>x.classList.toggle('on', x===sc)); return; }
@@ -728,6 +831,7 @@ function render(){
   fbar();
   if (state.v==='bank') bankView();
   else if (state.v==='kp'){ if (state.kpd) kpQuestions(state.kpd); else kpView(); }
+  else if (state.v==='guide') guideView();
   else if (state.v==='term') termView();
   else if (state.v==='about') aboutPage();
 }
@@ -736,7 +840,7 @@ function render(){
 const SKEY = 'linalg-bank-v2';
 function persist(){
   try{ localStorage.setItem(SKEY, JSON.stringify({
-    fs:state.fs, v:state.v, type:state.type, year:state.year, kp:state.kp, history:state.history||[],
+    fs:state.fs, v:state.v, gd:state.gd, type:state.type, year:state.year, kp:state.kp, history:state.history||[],
     y:Math.round(window.scrollY), n:state.shown
   })); }catch(e){}
 }
@@ -747,6 +851,7 @@ try{
   if (r.fs) state.fs = r.fs;
   if (r.history) state.history = r.history;
   if (r.v) state.v = r.v;
+  if (r.gd) state.gd = r.gd;
   if (r.type) state.type = r.type;
   if (r.year) state.year = r.year;
   if (r.kp) state.kp = r.kp;
@@ -754,11 +859,18 @@ try{
 }catch(e){}
 
 /* 兜底：旧版本存档或异常值不合法时回到题库 */
-if (['bank','kp','term','about'].indexOf(state.v) < 0) state.v = 'bank';
+if (['bank','kp','guide','term','about'].indexOf(state.v) < 0) state.v = 'bank';
 if (state.kpd && !KP[state.kpd]) state.kpd = null;
 if (state.kp !== 'all' && !KP[state.kp]) state.kp = 'all';
 if (state.year !== 'all' && YEARS.indexOf(state.year) < 0) state.year = 'all';
 if (state.type !== 'all' && TYPE_ORDER.indexOf(state.type) < 0) state.type = 'all';
+
+/* 没有讲义时不显示「考点精讲」入口 */
+if (!DATA.guide || !DATA.guide.length){
+  const ng = document.getElementById('navGuide');
+  if (ng) ng.style.display = 'none';
+  if (state.v === 'guide') state.v = 'bank';
+}
 
 /* 没有公式表/名词表时不显示该入口（例如纯文字科目） */
 if (!DATA.terms || !DATA.terms.length){

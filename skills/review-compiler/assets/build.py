@@ -191,7 +191,7 @@ def render_code(src, lang="python"):
 
 
 _ALLOWED_TAG = re.compile(
-    r"</?(?:br|b|i|em|strong|code|pre|div|span|p|ul|ol|li|sub|sup|small|table|tr|td|th|button|img|figure|figcaption)"
+    r"</?(?:br|b|i|em|strong|code|pre|div|span|p|ul|ol|li|sub|sup|small|table|tr|td|th|button|img|figure|figcaption|a|blockquote|h2|h3|h4)"
     r"(?:\s[^<>]*)?/?>", re.I)
 
 
@@ -265,7 +265,87 @@ def nl2br(t):
     t = re.sub(r"[ \t]+\n", "\n", t)          # 行尾空白
     t = re.sub(r"\n{2,}", "<br><br>", t)        # 空行 → 段间距
     t = t.replace("\n", "<br>")
+    # 块级元素（表格/列表/引用/小标题）前后不该再有 <br>，否则多出空行
+    t = re.sub(r"<br>\s*(?=<(?:table|ul|ol|blockquote|h4|pre)\b)", "", t)
+    t = re.sub(r"(</(?:table|ul|ol|blockquote|h4|pre)>|</div>)\s*<br>", r"\1", t)
     return t
+
+
+
+_MD_FENCE = re.compile(r"```[\s\S]*?```")
+
+
+def md_lite(t):
+    """讲义用的 Markdown 子集：表格、列表、引用、### 小标题、行内代码。
+
+    只实现讲稿真正会用到的几种，其余原样交给 prep 处理。生成的 HTML 一律压成单行，
+    这样 nl2br 不会往 table/li 里插 <br>（表格每格一行就被撑开了）。
+    """
+    if not t:
+        return t
+    hold = []
+
+    def hide(m):
+        hold.append(m.group(0))
+        return "\x01F%d\x01" % (len(hold) - 1)
+
+    t = _MD_FENCE.sub(hide, t)                 # 代码块整段保护
+    lines = t.split("\n")
+    out, i, n = [], 0, len(lines)
+
+    def cells(row):
+        return [c.strip() for c in row.strip().strip("|").split("|")]
+
+    while i < n:
+        ln = lines[i]
+        # 表格：| a | b |  下一行是 |---|---|
+        if ln.strip().startswith("|") and i + 1 < n and re.match(r"^\s*\|[\s:|-]+\|\s*$", lines[i + 1]):
+            head = cells(ln)
+            i += 2
+            body = []
+            while i < n and lines[i].strip().startswith("|"):
+                body.append(cells(lines[i]))
+                i += 1
+            h = "<table><tr>" + "".join("<th>%s</th>" % c for c in head) + "</tr>"
+            for r in body:
+                h += "<tr>" + "".join("<td>%s</td>" % c for c in r) + "</tr>"
+            out.append('<div class="tscroll">' + h + "</table></div>")
+            continue
+        # 无序列表
+        if re.match(r"^\s*[-*]\s+", ln):
+            items = []
+            while i < n and re.match(r"^\s*[-*]\s+", lines[i]):
+                items.append(re.sub(r"^\s*[-*]\s+", "", lines[i]).strip())
+                i += 1
+            out.append("<ul>" + "".join("<li>%s</li>" % x for x in items) + "</ul>")
+            continue
+        # 有序列表
+        if re.match(r"^\s*\d+[.、)]\s+", ln):
+            items = []
+            while i < n and re.match(r"^\s*\d+[.、)]\s+", lines[i]):
+                items.append(re.sub(r"^\s*\d+[.、)]\s+", "", lines[i]).strip())
+                i += 1
+            out.append("<ol>" + "".join("<li>%s</li>" % x for x in items) + "</ol>")
+            continue
+        # 引用
+        if re.match(r"^\s*>\s?", ln):
+            buf = []
+            while i < n and re.match(r"^\s*>\s?", lines[i]):
+                buf.append(re.sub(r"^\s*>\s?", "", lines[i]).strip())
+                i += 1
+            out.append("<blockquote>%s</blockquote>" % " ".join(buf))
+            continue
+        # ### 小标题
+        m = re.match(r"^\s*#{3,4}\s+(.+?)\s*$", ln)
+        if m:
+            out.append("<h4>%s</h4>" % m.group(1))
+            i += 1
+            continue
+        out.append(ln)
+        i += 1
+    t = "\n".join(out)
+    t = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", t)      # 行内代码
+    return re.sub(r"\x01F(\d+)\x01", lambda m: hold[int(m.group(1))], t)
 
 
 _SNIPPET_START = re.compile(r"""^(?:\s*(?:
@@ -333,6 +413,55 @@ def break_subq(t):
         return t
     t = _SUBQ.sub("\n\n", t)
     return re.sub(r"\n{3,}", "\n\n", t)
+
+
+def load_guide(subject_dir):
+    """读 guide/g*.py：每章导出 CH = {id,title,kp,body}（也接受列表）。
+
+    讲义是“教”的部分：题库里的知识点卡片只在 500 字内提醒考点，
+    真正把概念讲清、把真题串起来需要独立文稿。写成 .py 而不是 Markdown，
+    是为了直接复用同一套预处理（围栏代码块、粗体、KaTeX、换行）。
+    """
+    gdir = os.path.join(subject_dir, "guide")
+    if not os.path.isdir(gdir):
+        return []
+    chs = []
+    for p in sorted(glob.glob(os.path.join(gdir, "g*.py"))):
+        mod = load(p, os.path.splitext(os.path.basename(p))[0])
+        ch = getattr(mod, "CH", None)
+        if not ch:
+            continue
+        if isinstance(ch, dict):
+            ch = [ch]
+        for c in ch:
+            c = dict(c)
+            c.setdefault("kp", [])
+            chs.append(c)
+    return chs
+
+
+def prep_guide(ch):
+    """讲义章节：拆小节 → 建锚点 → 同一个 prep 管线渲染。"""
+    cid = ch["id"]
+    body = (ch.get("body") or "").strip()
+    # 允许 [[q:c01]] 引用题库题号（渲染成可点击跳转）
+    body = re.sub(r"\[\[q:([\w\-]+)(?:\|([^\]]+))?\]\]",
+                  lambda m: '<a class="qref" data-goto="%s">%s</a>'
+                            % (m.group(1), m.group(2) or ("题 " + m.group(1))), body)
+    parts = re.split(r"(?m)^##\s+(.+?)\s*$", body)
+    intro = parts[0].strip()
+    subs = []
+    for i in range(1, len(parts) - 1, 2):
+        title = parts[i].strip()
+        html = parts[i + 1].strip()
+        title = title.replace("`", "")          # 标题里的行内代码标记直接去掉（模板对标题做转义）
+        subs.append({"id": "%s-s%d" % (cid, (i + 1) // 2), "title": title,
+                     "html": prep(md_lite(html), kind="guide")})
+    out = {"id": cid, "title": ch["title"], "kp": ch.get("kp") or [],
+           "sec": ch.get("sec") or "",
+           "intro": prep(md_lite(intro), kind="guide") if intro else "",
+           "subs": subs}
+    return out
 
 
 def prep(t, kind=""):
@@ -484,6 +613,12 @@ def build(subject_dir):
     if not qs:
         sys.exit("!! bank/ 里没有题目：每个 b*.py 需要导出 QS = [ {...} ]")
 
+    guide = []
+    raw_guide = load_guide(subject_dir)
+    if raw_guide:
+        guide = [prep_guide(c) for c in raw_guide]
+        print("… 考点精讲 %d 章" % len(guide))
+
     kp_path = os.path.join(subject_dir, "data_kp.py")
     if not os.path.isfile(kp_path):
         sys.exit("!! 缺少 data_kp.py：需要导出 KPS = [ {...} ]")
@@ -605,6 +740,7 @@ def build(subject_dir):
             "years": years,
         },
         "kp": kps,
+        "guide": guide,
         "qs": [{k: q[k] for k in ("id", "y", "paper", "t", "n", "stem", "opts", "ans",
                                   "steps", "kp", "tip", "fam", "tag") if k in q} for q in out],
     }
@@ -646,6 +782,11 @@ def build(subject_dir):
     print("来源：", years)
     print("知识点 %d 个；名词 %d 条；同型题族 %d 个（最大一族 %d 题）"
           % (len(kps), len(terms), len(fams), max([f["n"] for f in fams] or [0])))
+    if guide:
+        print("考点精讲 %d 章 / %d 小节 / %d 字"
+              % (len(guide), sum(len(c["subs"]) for c in guide),
+                 sum(len(re.sub(r"<[^>]+>", "", c["intro"] + "".join(s["html"] for s in c["subs"])))
+                     for c in guide)))
     print("内嵌字体 %d 个；输出 %.2f MB → %s" % (len(used), len(html.encode()) / 1048576, out_path))
     bad = [q["id"] for q in out if not q["steps"] or not q["ans"]]
     if bad:
