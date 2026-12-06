@@ -126,8 +126,13 @@ _TRIPLE_S = "'" * 3
 _TRIPLE_D = '"' * 3
 
 
+_KEEP_ENT = re.compile(r"&(?!amp;|lt;|gt;|quot;|apos;|nbsp;|hellip;|mdash;|ndash;|ldquo;|rdquo;|times;|middot;|deg;|rarr;|times;|#\d+;|#x[0-9a-fA-F]+;)")
+
+
 def _esc(t):
-    return t.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    """转义 HTML 特殊字符，但**不重复转义**已有的实体（&gt; / &nbsp; 之类原样保留）。"""
+    t = _KEEP_ENT.sub("&amp;", t)
+    return t.replace("<", "&lt;").replace(">", "&gt;")
 
 
 _TOK = re.compile(
@@ -168,6 +173,15 @@ def hl_py(src):
     return "".join(out)
 
 
+def render_essay(src, label="例文"):
+    """例文块：散文排版 + 右上角一键复制（复制时为段落间空行的纯文本）"""
+    paras = [x.strip() for x in re.split(r"\n\s*\n", src.strip()) if x.strip()]
+    body = "".join("<p>%s</p>" % _esc(x).replace("\n", "<br>") for x in paras)
+    return ('<div class="essayblk">'
+            '<button class="cpy" data-act="copy" title="复制全文" aria-label="复制全文">%s</button>'
+            '<div class="essay-body">%s</div></div>' % (label, body))
+
+
 def render_code(src, lang="python"):
     """代码块 + 右上角一键复制按钮（复制走 navigator.clipboard，file:// 下有兜底）"""
     body = hl_py(src) if lang in ("python", "py", "") else _esc(src)
@@ -205,7 +219,13 @@ def expand_fences(t):
     """把 ```lang ... ``` 变成带复制按钮的代码块"""
     if not t or "```" not in t:
         return t
-    return _FENCE.sub(lambda m: render_code(m.group(2).rstrip("\n"), m.group(1) or "python"), t)
+    def _one(m):
+        lang = (m.group(1) or "").lower()
+        src = m.group(2).rstrip("\n")
+        if lang in ("essay", "essay_copy"):
+            return render_essay(src)
+        return render_code(src, m.group(1) or "python")
+    return _FENCE.sub(_one, t)
 
 
 _BOLD = re.compile(r"\*\*(?=\S)([^*\n]{1,300}?)(?<=\S)\*\*")
@@ -233,7 +253,89 @@ def bold(t):
     return t
 
 
-def prep(t):
+def nl2br(t):
+    """把文本里的换行变成真正的换行（HTML 默认会把 \\n 折叠成空格）。
+
+    试卷类题干动辄几百字，原文的换行带着「要求：」「注：」「(1)(2)(3)」的结构；
+    不转 <br> 的话整段落挤成一坨，这是「排版混乱」最直接的原因。
+    段落级空行给两行间距，单换行给一行。
+    """
+    if not t or "\n" not in t:
+        return t
+    t = re.sub(r"[ \t]+\n", "\n", t)          # 行尾空白
+    t = re.sub(r"\n{2,}", "<br><br>", t)        # 空行 → 段间距
+    t = t.replace("\n", "<br>")
+    return t
+
+
+_SNIPPET_START = re.compile(r"""^(?:\s*(?:
+    (?:public|private|protected|internal|static|sealed|abstract|virtual|override|extern|partial|readonly)\s |
+    (?:class|struct|interface|enum|namespace|delegate|using|event|operator)\s |
+    (?:void|int|string|bool|double|decimal|char|object|byte|long|float|var|dynamic|Task)\s+[\w\[<>,.]+\s*[(=;{] |
+    [A-Za-z_][\w.]*\s*\([^()]*\)\s*(?::[\w\s.]+)?$ |
+    [{}]\s*$ | \}\s*(?:else|catch|finally)\b |
+    //|/\*|\*
+))""", re.X)
+
+_SNIPPET_ANY = re.compile(r"""^(?:\s*(?:
+    [{}]\s*;?\s*$ | \}\s*(?:else|catch|finally)\b |
+    //|/\*|\* |
+    [A-Za-z_][\w.\[\]<>,]*\s*(?:[+\-*/]?=|\.|\() |
+    (?:if|for|foreach|while|switch|try|catch|finally|else|return|break|continue|throw|await|lock|using)\b |
+    [\w.]+\s*\([^()]*\)\s*; |
+    [\w.\[\]]+\s*\+\+|--\s*;
+))""", re.X)
+
+
+def wrap_snippets(t):
+    """把题干里「连续成段、没被围栏包住的代码行」包成只读代码块。
+
+    试卷题的题干多是「一段说明 + 一小段待补全的代码」，照片 OCR 出来后代码混在正文里，
+    与散文同字号、缩进不显、括号散乱，看起来就像「代码块没显示出来」。
+    这里只把连续 ≥3 行的代码段包进 <pre class="code snippet">：
+    - 不改动围栏代码块（已在上一步摘走）
+    - 不改动单行提及（如句子里出现 int.Parse）
+    - 用 <pre> 而不是 ``` —— 即使判定不准，也不会出现「围栏没闭合吞掉后文」那种灾难
+    """
+    if not t or "\n" not in t:
+        return t
+    lines = t.split("\n")
+    out, i, n = [], 0, len(lines)
+    while i < n:
+        ln = lines[i]
+        if _SNIPPET_START.match(ln):
+            j = i
+            while j < n and (not lines[j].strip() or _SNIPPET_ANY.match(lines[j]) or _SNIPPET_START.match(lines[j])):
+                j += 1
+            while j > i and not lines[j - 1].strip():
+                j -= 1
+            run = lines[i:j]
+            if len([x for x in run if x.strip()]) >= 3:
+                out.append('<pre class="code snippet">%s</pre>' % _esc("\n".join(run)))
+                i = j
+                continue
+        out.append(ln)
+        i += 1
+    return "\n".join(out)
+
+
+_SUBQ = re.compile(r"\n(?=\s*(?:[（(]\s*[1-9１-９]\s*[）)]|[1-9１-９]\s*[）)]|[①②③④⑤⑥⑦⑧⑨]|要求\s*[：:]|注\s*[：:]|说明\s*[：:]|数据表格式|提示\s*[：:]|注意\s*[：:]))")
+
+
+def break_subq(t):
+    """小问另起一段，别和说明挤成一堵墙。
+
+    试卷题干常常是「一大段说明 + (1)(2)(3) 小问 + 要求/注」，原文用单换行分隔，
+    渲染出来就是密密的一片。这里把「小问 / 要求 / 注 / 说明」前面的单换行升格成空行。
+    只动题干，不碰题解（题解里的编号是行内引用，拆开会断开语气）。
+    """
+    if not t or "\n" not in t:
+        return t
+    t = _SUBQ.sub("\n\n", t)
+    return re.sub(r"\n{3,}", "\n\n", t)
+
+
+def prep(t, kind=""):
     """统一文本预处理：代码块 → **粗体** → 数学区 < > 转义 → 落单 $ 修复。
 
     顺序很关键：代码里的 < > 必须先变成 HTML 实体，不能走 \\lt \\gt 那条路；
@@ -244,17 +346,26 @@ def prep(t):
         return t
     t = expand_fences(t)
     t = bold(t)
-    t = safe_tags(t)
-    if "$" not in t:
-        return t
     hold = []
 
     def hide(m):
         hold.append(m.group(0))
         return "\x01C%d\x01" % (len(hold) - 1)
 
-    t = re.sub(r'<div class="codeblk">.*?</div>', hide, t, flags=re.S)
-    t = math_safe(fix_dollar(t))
+    # 代码块里已经是转义好的 HTML：先摘出来，别让 safe_tags / math_safe 再动它
+    t = re.sub(r'<div class="(?:codeblk|essayblk)">.*?</div>\s*</div>|<div class="codeblk">.*?</div>',
+               hide, t, flags=re.S)
+    if kind == "stem":
+        t = break_subq(t)
+        t = wrap_snippets(t)
+        # 题干代码块用 <pre> 自己保留换行，必须赶在 nl2br 之前摘走，
+        # 否则每行会被插一个 <br>，显示成双倍行距
+        if '<pre class="code snippet">' in t:
+            t = re.sub(r'<pre class="code snippet">[\s\S]*?</pre>', hide, t)
+    t = safe_tags(t)
+    if "$" in t:
+        t = math_safe(fix_dollar(t))
+    t = nl2br(t)
     return re.sub(r"\x01C(\d+)\x01", lambda m: hold[int(m.group(1))], t)
 
 
@@ -366,8 +477,8 @@ def build(subject_dir):
     if os.path.isfile(tp):
         terms = getattr(load(tp, "terms"), "TERMS", [])
     else:
-        print("… 没有 terms.py，跳过「名词速查」")
-        terms = [{"t": "（未录入）", "a": [], "kp": "…", "d": "本科目还没有名词表。", "f": ""}]
+        print("… 没有 terms.py，跳过「公式表」")
+        terms = []
 
     qs, files = load_questions(bank_dir)
     if not qs:
@@ -439,7 +550,7 @@ def build(subject_dir):
     for q in out:
         for k in ("stem", "steps", "ans", "tip"):
             if isinstance(q.get(k), str):
-                q[k] = prep(q[k])
+                q[k] = prep(q[k], kind=k)
         q["opts"] = [prep(o) for o in q["opts"]]
     for q in out:
         if not q.get("tip"):

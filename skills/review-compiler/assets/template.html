@@ -119,12 +119,13 @@ input{font-family:inherit;font-size:1rem;color:inherit}
 .tg-t.fill{background:rgba(47,127,194,.14);color:var(--accent)}
 .tg-t.multi{background:rgba(120,80,190,.14);color:#6b46c1}
 .tg-t.code{background:rgba(16,120,90,.14);color:#0f7a5a}
+.tg-t.short{background:rgba(190,70,110,.14);color:#a3385f}
 /* 题目来源标签（如 Python123 / 教材 / 讲义） */
 .tg-src{font-size:.64rem;padding:1px 7px;border-radius:999px;background:rgba(180,60,30,.12);
   color:#a33d1c;font-weight:700;border:1px solid rgba(180,60,30,.25)}
 .yr{font-size:.66rem;color:var(--text-3);border:1px solid var(--border);border-radius:999px;padding:1px 6px}
 .fr{font-size:.66rem;color:var(--danger);border:1px solid rgba(177,62,75,.35);border-radius:999px;padding:1px 6px}
-.stem{font-size:.98rem;word-break:break-word}
+.stem{font-size:.98rem;word-break:break-word;line-height:1.72}
 /* 配图（物理/电路等需要图的题）：自适应宽度、不溢出、可点开看大图 */
 .stem img,.sol img,.opts img,.kpwrap img,.term img{
   max-width:100%;height:auto;display:block;margin:8px 0;border-radius:4px;background:#fff}
@@ -203,12 +204,34 @@ input{font-family:inherit;font-size:1rem;color:inherit}
   .nav button.on{border-top-color:transparent;border-bottom-color:var(--primary);background:var(--primary-light)}
   .nav button .ic{font-size:.78rem}
 }
+/* 例文块（主观题范文）：浅底 + 左侧色条 + 右上角一键复制 */
+.essayblk{position:relative;margin:10px 0;padding:14px 16px 12px;border:1px solid var(--border);
+  border-left:3px solid var(--primary);border-radius:6px;background:var(--bg-soft)}
+.essay-body{font-size:.92rem;line-height:1.85;color:var(--text)}
+.essay-body p{margin:0 0 .7em}
+.essay-body p:last-child{margin-bottom:0}
+.essay-body p:first-child{font-weight:700}
+.essayblk .cpy{position:absolute;top:8px;right:8px;font-size:.68rem;padding:3px 10px;border-radius:4px;
+  background:var(--card);color:var(--primary);border:1px solid var(--border-strong);cursor:pointer;z-index:2}
+.essayblk .cpy:hover{border-color:var(--primary)}
+.essayblk .cpy.ok{background:var(--primary);border-color:var(--primary);color:#fff}
 /* 代码块（编程题）：等宽、横向滚动、右上角一键复制 */
 .codeblk{position:relative;margin:9px 0}
 .codeblk pre.code{margin:0;background:#1e2430;color:#e6edf3;border:1px solid #2d3644;border-radius:6px;
   padding:12px 12px;overflow-x:auto;font-family:var(--mono);font-size:.8rem;line-height:1.62;
   tab-size:4;-webkit-overflow-scrolling:touch}
 .codeblk pre.code code{font-family:inherit;white-space:pre}
+/* 题干里那类「未加围栏的待补全代码」：等宽 + 保留缩进 + 浅底边框 */
+pre.code.snippet{margin:8px 0;padding:10px 12px;background:var(--bg-soft);color:var(--text);
+  border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:4px;
+  font-family:var(--mono);font-size:.78rem;line-height:1.6;white-space:pre-wrap;
+  overflow-x:auto;tab-size:4;-webkit-overflow-scrolling:touch}
+/* 窄屏：代码换行而不横向藏起来——手机上横向滚动等于看不全 */
+@media (max-width:640px){
+  .codeblk pre.code{font-size:.76rem;padding:10px 10px}
+  .codeblk pre.code code{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+  pre.code.snippet{font-size:.74rem;padding:9px 10px}
+}
 .cpy{position:absolute;top:6px;right:6px;z-index:2;font-size:.68rem;padding:3px 9px;border-radius:4px;
   background:rgba(255,255,255,.1);color:#cfd8e3;border:1px solid rgba(255,255,255,.18);
   backdrop-filter:blur(2px)}
@@ -248,7 +271,7 @@ hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
     <nav class="nav" id="nav">
       <button data-v="bank" class="on"><span class="ic">题</span><span>题库</span></button>
       <button data-v="kp"><span class="ic">点</span><span>知识点</span></button>
-      <button data-v="term"><span class="ic">名</span><span>公式表</span></button>
+      <button data-v="term" id="navTerm"><span class="ic">名</span><span>公式表</span></button>
     </nav>
   </div>
   <div class="fbar" id="fbar"></div>
@@ -319,7 +342,9 @@ function tex(root){
   const walk=[]; const w=document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let n; while((n=w.nextNode())){
     if (n.nodeValue.indexOf('$')<0) continue;
-    if (n.parentNode && n.parentNode.closest && n.parentNode.closest('.katex')) continue;
+    // 跳过 KaTeX 自身、以及代码块内部（C# 的 $"..." 插值、Python 的 $ 都不该被当公式渲染）
+    if (n.parentNode && n.parentNode.closest &&
+        n.parentNode.closest('.katex, pre, code, .codeblk, .essayblk')) continue;
     walk.push(n);
   }
   for (const node of walk){
@@ -371,7 +396,7 @@ function card(q, opt){
     h += '<div class="opts">';
     q.opts.forEach((o,i)=>{
       const L='ABCDEFGH'[i];
-      const isRight = q.ans && q.t==='choice' && String(q.ans).indexOf(L)>=0;
+      const isRight = q.ans && (q.t==='choice'||q.t==='multi') && String(q.ans).indexOf(L)>=0;
       h += '<div class="opt'+(isRight?' right':'')+'"><i class="k">'+L+'</i><span>'+o+'</span></div>';
     });
     h += '</div>';
@@ -661,11 +686,20 @@ $('#fontBtn').addEventListener('click', ()=>{
 
 /* ---------- 一键复制代码（file:// 也可用） ---------- */
 function doCopy(btn){
-  const blk = btn.closest('.codeblk');
-  const code = blk ? blk.querySelector('code') : null;
-  if (!code) return;
-  // textContent 才是原始文本；innerText 受布局影响且会把 &nbsp; 变成 \u00a0
-  const text = (code.textContent || code.innerText).replace(/\u00a0/g, ' ');
+  const blk = btn.closest('.codeblk, .essayblk');
+  if (!blk) return;
+  const code = blk.querySelector('code');
+  let text;
+  if (code){
+    // textContent 才是原始文本；innerText 受布局影响且会把 &nbsp; 变成 \u00a0
+    text = (code.textContent || code.innerText).replace(/\u00a0/g, ' ');
+  } else {
+    // 例文：段落之间补空行，粘到 Word / 微信里仍是分段文本
+    const ps = blk.querySelectorAll('.essay-body p');
+    text = Array.from(ps).map(p => (p.textContent || '').replace(/\u00a0/g, ' ').trim())
+                .filter(Boolean).join('\n\n');
+  }
+  if (!text) return;
   const done = () => {
     const old = btn.textContent;
     btn.textContent = '已复制'; btn.classList.add('ok');
@@ -725,6 +759,13 @@ if (state.kpd && !KP[state.kpd]) state.kpd = null;
 if (state.kp !== 'all' && !KP[state.kp]) state.kp = 'all';
 if (state.year !== 'all' && YEARS.indexOf(state.year) < 0) state.year = 'all';
 if (state.type !== 'all' && TYPE_ORDER.indexOf(state.type) < 0) state.type = 'all';
+
+/* 没有公式表/名词表时不显示该入口（例如纯文字科目） */
+if (!DATA.terms || !DATA.terms.length){
+  const nt = document.getElementById('navTerm');
+  if (nt) nt.style.display = 'none';
+  if (state.v === 'term') state.v = 'bank';
+}
 
 /* 没有配置作者时就隐藏顶栏徽标（工具使用者不必署他人的名） */
 document.querySelectorAll('.sig').forEach(function(el){ if (!AUTHOR) el.style.display = 'none'; else el.textContent = AUTHOR; });
