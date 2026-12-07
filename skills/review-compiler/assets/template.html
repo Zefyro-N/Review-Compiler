@@ -195,7 +195,7 @@ input{font-family:inherit;font-size:1rem;color:inherit}
   box-shadow:0 6px 8px -8px rgba(0,0,0,.35)}
 .gbar::-webkit-scrollbar{display:none}
 .gbar button{flex:none;font-size:.76rem;padding:5px 11px;border-radius:999px;border:1px solid var(--border);
-  background:var(--card);color:var(--text-2);white-space:nowrap}
+  background:var(--card);color:var(--text-2);white-space:normal;line-height:1.35;text-align:center}
 .gbar button.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
 .gdoc{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:18px 20px 22px}
 .gdoc h1{font-size:1.16rem;margin:0 0 4px;line-height:1.4}
@@ -244,10 +244,10 @@ input{font-family:inherit;font-size:1rem;color:inherit}
   background:var(--bg-soft);color:var(--text-2);cursor:pointer}
 .kmodels button:hover{border-color:var(--primary);color:var(--primary)}
 .kmodels button b{font-weight:700;color:var(--accent)}
-.tchips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 10px}
 .tchips::-webkit-scrollbar{display:none}
-.tchips button{flex:none;font-size:.74rem;padding:4px 10px;border-radius:999px;border:1px solid var(--border);
-  background:var(--card);color:var(--text-2);white-space:nowrap}
+.tchips button{flex:none;max-width:100%;font-size:.74rem;padding:4px 10px;border-radius:999px;border:1px solid var(--border);
+  background:var(--card);color:var(--text-2);white-space:normal;line-height:1.35;text-align:center}
 .tchips button.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
 .tgroup{margin-bottom:18px}
 .tg-h{font-size:.76rem;font-weight:700;color:var(--accent);letter-spacing:.4px;padding:0 0 4px;
@@ -720,6 +720,16 @@ function gotoQ(id){
     window.scrollTo({top: el.getBoundingClientRect().top + window.scrollY - 70, behavior:'smooth'}); }
 }
 
+/* 章节短名：去掉「第X章」与冗长修饰，避免胶囊被截断；完整名字放 title 里 */
+function kpShort(id){
+  const full = kpName(id).replace(/^第[一二三四五六七八九十百]+章\s*/, '');
+  const s2 = full.replace(/^真空中的/, '真空')
+                 .replace(/^静电场中的/, '')
+                 .replace(/^磁场对电流的作用$/, '磁场力')
+                 .replace(/基础$/, '');
+  return {short: s2.length > 8 ? s2.slice(0, 8) : s2, full: full};
+}
+
 function codeMath(html){
   // 名词速查里常把「代码示例」写成 $def __init__(...)$，KaTeX 必然报错。
   // 只把明显像代码的片段（双下划线、方括号、赋值、箭头）换成 <code>，其余仍交给 KaTeX。
@@ -761,7 +771,10 @@ function termView(){
   kps.sort();
   let ch = '<button data-tkp="all"'+(state.tkp==='all'&&!state.tmodel?' class="on"':'')+'>全部</button>';
   if (state.tmodel) ch += '<button data-tkp="__clr" class="on">✕ 清除模型筛选</button>';
-  kps.forEach(k=>{ ch += '<button data-tkp="'+k+'"'+(state.tkp===k?' class="on"':'')+'>'+esc(kpName(k).replace(/^第[一二三四五六七八九十]+章\s*/,''))+'</button>'; });
+  kps.forEach(k=>{
+    const nm = kpShort(k);
+    ch += '<button data-tkp="'+k+'" title="'+esc(nm.full)+'"'+(state.tkp===k?' class="on"':'')+'>'+esc(nm.short)+'</button>';
+  });
   $('#tchips').innerHTML = ch;
   $('#tchips').addEventListener('click', e=>{
     const b = e.target.closest('[data-tkp]'); if (!b) return;
