@@ -255,17 +255,23 @@ def bold(t):
 
 
 def bold_outside_math(t):
-    """只在数学区之外转换 **粗体**。
+    """把 **粗体** 转成 <b>，但公式区 $...$ 里原样保留。
 
-    Python 题里的 `$a ** b$` 是幂运算，被当成粗体标记会直接搞坏公式；
-    物理题里的 `**考点**` 才需要转换。按 $ 切段，奇数段是公式，跳过。
+    做法是先让公式区变成占位符，再整体跑一遍 bold——这样「**记住 $\\gamma\\ge1$ 就能定方向**」
+    这种跨公式的粗体也能正确配对（按 $ 切段再逐段处理会漏掉这种，之前就漏了 10 条）。
+    公式里的 `**` 是幂运算（如 $a ** b$），绝不能被当标记。
     """
     if not t or "**" not in t:
         return t
-    parts = t.split("$")
-    for i in range(0, len(parts), 2):
-        parts[i] = bold(parts[i])
-    return "$".join(parts)
+    hold = []
+
+    def hide(m):
+        hold.append(m.group(0))
+        return "\x02M%d\x02" % (len(hold) - 1)
+
+    t = re.sub(r"\$[^$]*\$", hide, t)
+    t = bold(t)
+    return re.sub(r"\x02M(\d+)\x02", lambda m: hold[int(m.group(1))], t)
 
 
 def nl2br(t):
