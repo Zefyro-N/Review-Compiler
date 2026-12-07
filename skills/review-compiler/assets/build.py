@@ -721,11 +721,16 @@ def build(subject_dir):
 
     for k in kps:
         k["body"] = prep(k["body"])
-    for t in terms:
+    for i, t in enumerate(terms):
+        # id 是 rel（关联公式）的引用键；老数据没有就按序号补一个
+        t.setdefault("id", "t%02d" % (i + 1))
         if t.get("f"):
             t["f"] = prep(t["f"])
-        if t.get("d"):
-            t["d"] = math_safe(fix_dollar(t["d"]))
+        for k in ("d", "cond"):
+            if t.get(k):
+                t[k] = safe_tags(bold(math_safe(fix_dollar(t[k]))))   # 公式表也支持 **粗体**，并过滤裸 < >
+        if t.get("model") is None:
+            t["model"] = ""
 
     years = sorted(set(str(q["y"]) for q in out))
     data = {

@@ -227,6 +227,45 @@ input{font-family:inherit;font-size:1rem;color:inherit}
   .gdoc .tscroll table{min-width:520px;font-size:.8rem}
   .gdoc table th,.gdoc table td{padding:6px 8px}
 }
+/* 知识点/公式表里的表格（电容变化表这类） */
+.kpwrap table{border-collapse:collapse;width:100%;margin:10px 0 12px;font-size:.83rem;
+  display:block;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.kpwrap th,.kpwrap td{border:1px solid var(--border);padding:6px 9px;text-align:left;vertical-align:top;line-height:1.6}
+.kpwrap th{background:var(--bg-soft);font-weight:700;white-space:nowrap}
+.kpwrap tr:nth-child(even) td{background:rgba(0,0,0,.012)}
+@media (max-width:640px){
+  .kpwrap table{font-size:.78rem}
+  .kpwrap th,.kpwrap td{padding:5px 7px}
+}
+/* ---------- 公式速查（章节筛选 + 关系树） ---------- */
+.krow{margin-bottom:6px}
+.kmodels{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 8px 2px}
+.kmodels button{font-size:.68rem;padding:2px 9px;border-radius:999px;border:1px solid var(--border);
+  background:var(--bg-soft);color:var(--text-2);cursor:pointer}
+.kmodels button:hover{border-color:var(--primary);color:var(--primary)}
+.kmodels button b{font-weight:700;color:var(--accent)}
+.tchips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.tchips::-webkit-scrollbar{display:none}
+.tchips button{flex:none;font-size:.74rem;padding:4px 10px;border-radius:999px;border:1px solid var(--border);
+  background:var(--card);color:var(--text-2);white-space:nowrap}
+.tchips button.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
+.tgroup{margin-bottom:18px}
+.tg-h{font-size:.76rem;font-weight:700;color:var(--accent);letter-spacing:.4px;padding:0 0 4px;
+  border-bottom:1px dashed var(--border);margin-bottom:8px}
+.tg-h .tg-c{font-weight:400;color:var(--text-3);margin-left:6px;font-size:.7rem}
+.tline{font-size:.74rem;color:var(--text-3);line-height:1.9;margin:-2px 0 10px}
+.tline a{color:var(--text-2);text-decoration:none;border-bottom:1px dotted var(--border)}
+.tline a:hover{color:var(--primary);border-bottom-color:var(--primary)}
+.tline i{color:var(--border);font-style:normal;margin:0 5px}
+.kpwrap.term.hit{box-shadow:0 0 0 2px var(--accent);transition:box-shadow .3s}
+.term .lb{display:inline-block;font-size:.66rem;font-weight:700;color:var(--accent);
+  border:1px solid rgba(180,120,20,.3);background:rgba(180,120,20,.08);border-radius:3px;
+  padding:0 5px;margin-right:6px;vertical-align:1px}
+.term .tcond .lb{color:var(--danger);border-color:rgba(177,62,75,.3);background:rgba(177,62,75,.07)}
+.term .trel{margin-top:8px;font-size:.76rem;line-height:1.9}
+.term .trel a{display:inline-block;margin:0 6px 0 0;padding:1px 8px;border-radius:999px;
+  background:var(--primary-light);color:var(--primary);text-decoration:none;border:1px solid transparent}
+.term .trel a:hover{border-color:var(--primary)}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;background:var(--card);
   border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 12px rgba(15,40,70,.07)}
 .nav button{flex:1;padding:6px 0 5px;font-size:.66rem;color:var(--text-3);border-top:2px solid transparent;
@@ -329,6 +368,7 @@ hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
 <script>
 const DATA = __DATA__;
 const Q = DATA.qs, KP = {}, QM = {};
+const TERMID = {}; (DATA.terms||[]).forEach(t=>{ if (t.id) TERMID[t.id] = t; });
 DATA.kp.forEach(k => KP[k.id] = k);
 Q.forEach(q => QM[q.id] = q);
 const TN = Object.assign({judge:'判断题', choice:'单选题', fill:'填空题', big:'计算与证明',
@@ -359,7 +399,8 @@ const TAGS = [...new Set(Q.map(q=>q.tag).filter(Boolean))];
 /* 来源（真题年份）→ 试卷代号，用于下拉与分组标题 */
 const POF = {}; Q.forEach(q => { if (!POF[q.y]) POF[q.y] = q.paper || ''; });
 const ylabel = y => y + (POF[y] ? ' ' + POF[y] : '');
-const state = {v:'bank', type:'all', year:'all', kp:'all', fs:15,
+const state = {
+  tkp: 'all', tmodel: null, v:'bank', type:'all', year:'all', kp:'all', fs:15,
   sheet:null, marks:{}, history:[], term:'', kpd:null, arr:[], shown:0, origin:null, y:0, backV:null};
 
 /* ---------- 工具 ---------- */
@@ -587,7 +628,16 @@ function kpView(){
     h += '<div class="kpwrap"><h2>'+esc(sec)+'</h2><div class="kps" style="margin-top:6px">';
     secs[sec].forEach(k=>{
       const c = Q.filter(q=>q.kp.indexOf(k.id)>=0).length;
-      h += '<button class="kp" data-act="kpq" data-kp="'+k.id+'">'+esc(k.title)+' <b>'+c+'</b></button>';
+      h += '<div class="krow"><button class="kp" data-act="kpq" data-kp="'+k.id+'">'+esc(k.title)+' <b>'+c+'</b></button>';
+      const ms = [];
+      (DATA.terms||[]).forEach(t=>{ if (t.kp===k.id && t.model && ms.indexOf(t.model)<0) ms.push(t.model); });
+      if (ms.length){
+        h += '<div class="kmodels">' + ms.map(m=>{
+          const n = DATA.terms.filter(t=>t.kp===k.id && t.model===m).length;
+          return '<button data-tmodel="'+esc(m)+'" data-tkpc="'+k.id+'">'+esc(m.replace(/^[^·]*·/,''))+' <b>'+n+'</b></button>';
+        }).join('') + '</div>';
+      }
+      h += '</div>';
     });
     h += '</div></div>';
   });
@@ -670,44 +720,108 @@ function gotoQ(id){
     window.scrollTo({top: el.getBoundingClientRect().top + window.scrollY - 70, behavior:'smooth'}); }
 }
 
-/* ---------- 视图：公式表 ---------- */
+/* ---------- 视图：公式表（可搜 + 关系树） ---------- */
+function termHay(t){
+  // 检索面尽量宽：名称、别名、标签、符号、符号含义、适用条件、模型族、章名、关联公式名、LaTeX 原文
+  const relNames = (t.rel||[]).map(id=>{ const r=TERMID[id]; return r ? (r.t+' '+(r.a||[]).join(' ')) : ''; }).join(' ');
+  return [t.t, (t.a||[]).join(' '), (t.tags||[]).join(' '), (t.sym||[]).join(' '),
+          t.model||'', kpName(t.kp), t.d||'', t.cond||'', t.f||'', relNames].join(' ').toLowerCase();
+}
 function termView(){
   const q = state.term || '';
-  let h = '<div class="head"><span>公式表 · 共 <b>'+DATA.terms.length+'</b> 条公式</span><span style="flex:1"></span><span>输关键词（如 高斯、安培、洛伦兹、电势）查公式与符号含义</span></div>';
-  h += '<div class="sbar"><input id="tq" placeholder="如：库仑 / 高斯 / 安培 / 洛伦兹 / 电势 / 电容 / 感应 / 相对论" value="'+esc(q)+'"><span class="n" id="tn"></span></div>';
+  if (state.tmodel){
+    const back = '<div class="head"><span>模型：<b>'+esc(state.tmodel)+'</b></span><span style="flex:1"></span>'+
+      '<span>来自知识点视图的筛选</span></div>';
+    window.__tmodelBanner = back;
+  } else window.__tmodelBanner = '';
+  let h = (window.__tmodelBanner||'') + '<div class="head"><span>公式速查 · 共 <b>'+DATA.terms.length+'</b> 条</span><span style="flex:1"></span>'+
+          '<span>搜名称、符号、模型或场景词</span></div>';
+  h += '<div class="sbar"><input id="tq" placeholder="如：磁场 / B / 安培 / 高斯 / 电势 / 电容 / 介质 / 感应 / 半无限长" value="'+esc(q)+'"><span class="n" id="tn"></span></div>';
+  // 章节快捷筛选
+  h += '<div class="tchips" id="tchips"></div>';
   h += '<div id="tlist"></div>';
   $('#main').innerHTML = h;
+  const kps = [];
+  DATA.terms.forEach(t=>{ if (kps.indexOf(t.kp) < 0) kps.push(t.kp); });
+  kps.sort();
+  let ch = '<button data-tkp="all"'+(state.tkp==='all'&&!state.tmodel?' class="on"':'')+'>全部</button>';
+  if (state.tmodel) ch += '<button data-tkp="__clr" class="on">✕ 清除模型筛选</button>';
+  kps.forEach(k=>{ ch += '<button data-tkp="'+k+'"'+(state.tkp===k?' class="on"':'')+'>'+esc(kpName(k).replace(/^第[一二三四五六七八九十]+章\s*/,''))+'</button>'; });
+  $('#tchips').innerHTML = ch;
+  $('#tchips').addEventListener('click', e=>{
+    const b = e.target.closest('[data-tkp]'); if (!b) return;
+    if (b.dataset.tkp === '__clr'){ state.tmodel = null; }
+    else state.tkp = b.dataset.tkp;
+    render();
+  });
   renderTerms();
   const inp = $('#tq');
   inp.addEventListener('input', ()=>{ state.term = inp.value; renderTerms(); });
 }
 function renderTerms(){
   const q = (state.term||'').trim().toLowerCase();
+  const words = q.split(/\s+/).filter(Boolean);
   const arr = DATA.terms.filter(t=>{
-    if (!q) return true;
-    const hay = (t.t + ' ' + (t.a||[]).join(' ') + ' ' + t.d).toLowerCase();
-    return hay.indexOf(q) >= 0;
+    if (state.tkp && state.tkp!=='all' && t.kp!==state.tkp) return false;
+    if (state.tmodel && t.model!==state.tmodel) return false;
+    if (!words.length) return true;
+    const hay = termHay(t);
+    return words.every(w=>hay.indexOf(w)>=0);   // 多关键词 = 与
   });
-  const tn = document.querySelector('#tn'); if (tn) tn.textContent = arr.length + ' 个';
-  let h = '';
-  if (!arr.length) h = '<div class="muted">没有匹配的公式，换个关键词试试（如「高斯」「安培」「洛伦兹」「电势」「相对论」）</div>';
-  arr.forEach(t=>{
-    const c = Q.filter(x => x.kp.indexOf(t.kp) >= 0).length;
-    h += '<div class="kpwrap term">';
-    h += '<h2>' + esc(t.t) + (t.a && t.a.length ? ' <span class="alias">' + esc(t.a.join(' / ')) + '</span>' : '') + '</h2>';
-    h += '<div class="body">' + esc(t.d) + '</div>';
-    if (t.f){
-      // f 里存的是「不带 $ 的纯公式」，这里统一包成行间公式交给 KaTeX 渲染
-      const ff = String(t.f).trim().replace(/^\$+/, '').replace(/\$+$/, '');
-      h += '<div class="tformula">$$' + ff + '$$</div>';
-    }
-    h += '<div class="row">';
-    h += '<button class="kp" data-act="kpq" data-kp="' + t.kp + '">知识点：' + esc(kpName(t.kp)) + ' ›</button>';
-    h += '<button class="kp" data-act="kpq" data-kp="' + t.kp + '">相关题目 ' + c + ' 道 ›</button>';
-    h += '</div></div>';
-  });
+  const tn = document.querySelector('#tn'); if (tn) tn.textContent = arr.length + ' 条';
   const el = document.querySelector('#tlist');
-  if (el) { el.innerHTML = h; tex(el); }
+  if (!el) return;
+  if (!arr.length){
+    el.innerHTML = '<div class="muted">没有匹配的公式。试试更短的关键词：磁场 / 电场 / 电容 / 感应 / 安培 / 高斯 / 相对论；也可按上面的章节按钮浏览全部。</div>';
+    return;
+  }
+  // 按 章 → 模型族 分组，形成关系树
+  const groups = [];
+  arr.forEach(t=>{
+    const g = groups.find(x=>x.model===(t.model||kpName(t.kp)));
+    if (g) g.items.push(t); else groups.push({model: t.model||kpName(t.kp), kp:t.kp, items:[t]});
+  });
+  let h = '';
+  groups.forEach(g=>{
+    h += '<div class="tgroup"><div class="tg-h">' + esc(g.model) + '<span class="tg-c">' + g.items.length + '</span></div>';
+    h += '<div class="tline">' + g.items.map(x=>'<a href="javascript:void 0" data-tjump="'+x.id+'">'+esc(x.t)+'</a>').join('<i>·</i>') + '</div>';
+    g.items.forEach(t=>{
+      const c = Q.filter(x => x.kp.indexOf(t.kp) >= 0).length;
+      h += '<div class="kpwrap term" id="tm-'+t.id+'">';
+      h += '<h2>' + esc(t.t) + (t.a && t.a.length ? ' <span class="alias">' + esc(t.a.join(' / ')) + '</span>' : '') + '</h2>';
+      if (t.f){
+        const ff = String(t.f).trim().replace(/^\$+/, '').replace(/\$+$/, '');
+        h += '<div class="tformula">$$' + ff + '$$</div>';
+      }
+      // d / cond 在构建阶段已经做过转义与 <b> 处理，这里直接输出，不能再 esc 一次
+      if (t.d) h += '<div class="body"><span class="lb">符号含义</span>' + t.d + '</div>';
+      if (t.cond) h += '<div class="body tcond"><span class="lb">适用条件</span>' + t.cond + '</div>';
+      h += '<div class="row">';
+      h += '<button class="kp" data-act="kpq" data-kp="' + t.kp + '">' + esc(kpName(t.kp)) + ' ›</button>';
+      h += '<button class="kp" data-act="kpq" data-kp="' + t.kp + '">相关题目 ' + c + ' 道 ›</button>';
+      h += '</div>';
+      if (t.rel && t.rel.length){
+        const rel = t.rel.map(id=>TERMID[id]).filter(Boolean);
+        if (rel.length) h += '<div class="trel"><span class="lb">关联</span>' + rel.map(r=>'<a href="javascript:void 0" data-tjump="'+r.id+'">'+esc(r.t)+'</a>').join('') + '</div>';
+      }
+      h += '</div>';
+    });
+    h += '</div>';
+  });
+  el.innerHTML = h;
+  tex(el);
+  el.querySelectorAll('[data-tjump]').forEach(a=>{
+    a.addEventListener('click', ()=>{
+      const t = TERMID[a.dataset.tjump]; if (!t) return;
+      // 目标不在当前筛选结果里时，先放宽筛选
+      if (state.tkp!=='all' && t.kp!==state.tkp) state.tkp = 'all';
+      state.term = ''; render();
+      const el2 = document.getElementById('tm-'+t.id);
+      if (el2){ el2.classList.add('hit');
+        window.scrollTo({top: el2.getBoundingClientRect().top+window.scrollY-90, behavior:'smooth'});
+        setTimeout(()=>el2.classList.remove('hit'), 1800); }
+    });
+  });
 }
 
 /* ---------- 视图：关于 / 版权与许可 ---------- */
@@ -761,6 +875,9 @@ document.addEventListener('click', e=>{
   }
   const qr = e.target.closest('.qref[data-goto]');
   if (qr){ e.preventDefault(); gotoQ(qr.dataset.goto); return; }
+  const tm = e.target.closest('[data-tmodel]');
+  if (tm){ state.v='term'; state.tmodel = tm.dataset.tmodel; state.tkp = tm.dataset.tkpc; state.term='';
+    render(); window.scrollTo(0,0); persist(); return; }
   const sc = e.target.closest('[data-scope]');
   if (sc){ state.scope = sc.dataset.scope;
     document.querySelectorAll('[data-scope]').forEach(x=>x.classList.toggle('on', x===sc)); return; }
@@ -840,7 +957,7 @@ function render(){
 const SKEY = 'linalg-bank-v2';
 function persist(){
   try{ localStorage.setItem(SKEY, JSON.stringify({
-    fs:state.fs, v:state.v, gd:state.gd, type:state.type, year:state.year, kp:state.kp, history:state.history||[],
+    fs:state.fs, v:state.v, gd:state.gd, tkp:state.tkp, term:state.term, tmodel:state.tmodel, type:state.type, year:state.year, kp:state.kp, history:state.history||[],
     y:Math.round(window.scrollY), n:state.shown
   })); }catch(e){}
 }
@@ -852,6 +969,9 @@ try{
   if (r.history) state.history = r.history;
   if (r.v) state.v = r.v;
   if (r.gd) state.gd = r.gd;
+  if (r.tkp) state.tkp = r.tkp;
+  if (r.tmodel) state.tmodel = r.tmodel;
+  if (typeof r.term === 'string') state.term = r.term;
   if (r.type) state.type = r.type;
   if (r.year) state.year = r.year;
   if (r.kp) state.kp = r.kp;
