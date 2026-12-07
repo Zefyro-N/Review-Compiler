@@ -731,6 +731,11 @@ function codeMath(html){
   });
 }
 /* ---------- 视图：公式表（可搜 + 关系树） ---------- */
+/* 短查询（符号，如 B、H、Φ）只匹配符号/名称/别名/标签，避免整篇文章里的字母都命中 */
+function termHayShort(t){
+  return [t.t, (t.a||[]).join(' '), (t.sym||[]).join(' '), (t.tags||[]).join(' '),
+          t.model||'', kpName(t.kp)].join(' ').toLowerCase();
+}
 function termHay(t){
   // 检索面尽量宽：名称、别名、标签、符号、符号含义、适用条件、模型族、章名、关联公式名、LaTeX 原文
   const relNames = (t.rel||[]).map(id=>{ const r=TERMID[id]; return r ? (r.t+' '+(r.a||[]).join(' ')) : ''; }).join(' ');
@@ -775,7 +780,9 @@ function renderTerms(){
     if (state.tkp && state.tkp!=='all' && t.kp!==state.tkp) return false;
     if (state.tmodel && t.model!==state.tmodel) return false;
     if (!words.length) return true;
-    const hay = termHay(t);
+    // 只有「非中文的极短查询」（B、H、Φ、μ0）才收窄到符号表；中文两字词（磁场、电容）仍走全文检索
+    const short = words.every(w=>w.length<=2 && !/[\u4e00-\u9fa5]/.test(w));
+    const hay = short ? termHayShort(t) : termHay(t);
     return words.every(w=>hay.indexOf(w)>=0);   // 多关键词 = 与
   });
   const tn = document.querySelector('#tn'); if (tn) tn.textContent = arr.length + ' 条';
