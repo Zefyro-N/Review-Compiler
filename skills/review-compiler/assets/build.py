@@ -253,6 +253,21 @@ def bold(t):
     return t
 
 
+
+def bold_outside_math(t):
+    """只在数学区之外转换 **粗体**。
+
+    Python 题里的 `$a ** b$` 是幂运算，被当成粗体标记会直接搞坏公式；
+    物理题里的 `**考点**` 才需要转换。按 $ 切段，奇数段是公式，跳过。
+    """
+    if not t or "**" not in t:
+        return t
+    parts = t.split("$")
+    for i in range(0, len(parts), 2):
+        parts[i] = bold(parts[i])
+    return "$".join(parts)
+
+
 def nl2br(t):
     """把文本里的换行变成真正的换行（HTML 默认会把 \\n 折叠成空格）。
 
@@ -728,7 +743,7 @@ def build(subject_dir):
             t["f"] = prep(t["f"])
         for k in ("d", "cond"):
             if t.get(k):
-                t[k] = safe_tags(bold(math_safe(fix_dollar(t[k]))))   # 公式表也支持 **粗体**，并过滤裸 < >
+                t[k] = safe_tags(bold_outside_math(math_safe(fix_dollar(t[k]))))   # 数学区外才转粗体
         if t.get("model") is None:
             t["model"] = ""
 

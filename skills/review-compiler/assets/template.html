@@ -720,6 +720,16 @@ function gotoQ(id){
     window.scrollTo({top: el.getBoundingClientRect().top + window.scrollY - 70, behavior:'smooth'}); }
 }
 
+function codeMath(html){
+  // 名词速查里常把「代码示例」写成 $def __init__(...)$，KaTeX 必然报错。
+  // 只把明显像代码的片段（双下划线、方括号、赋值、箭头）换成 <code>，其余仍交给 KaTeX。
+  if (!html || html.indexOf('$') < 0) return html;
+  return html.replace(/\$([^$<>\n]{2,140})\$/g, function(m, seg){
+    if (/\\/.test(seg)) return m;                       // 含反斜杠 → 是真 LaTeX
+    if (/(__|\[|\]|\{|\}|#|->|'|")/.test(seg)) return '<code>' + seg + '</code>';
+    return m;
+  });
+}
 /* ---------- 视图：公式表（可搜 + 关系树） ---------- */
 function termHay(t){
   // 检索面尽量宽：名称、别名、标签、符号、符号含义、适用条件、模型族、章名、关联公式名、LaTeX 原文
@@ -791,11 +801,18 @@ function renderTerms(){
       h += '<h2>' + esc(t.t) + (t.a && t.a.length ? ' <span class="alias">' + esc(t.a.join(' / ')) + '</span>' : '') + '</h2>';
       if (t.f){
         const ff = String(t.f).trim().replace(/^\$+/, '').replace(/\$+$/, '');
-        h += '<div class="tformula">$$' + ff + '$$</div>';
+        // f 通常是 LaTeX 公式；但名词速查类科目会把「代码示例」也放在 f 里
+        // （如 a = [1,2]; b = a 这种），直接当公式渲染必然报错。无反斜杠且含代码符号 → 按代码块显示。
+        const isCode = !/\\/.test(ff) && /(__|\(|\[|\]|\{|\}|#|;)/.test(ff);
+        if (isCode){
+          h += '<div class="codeblk"><pre class="code" data-lang="text"><code>' + esc(ff) + '</code></pre></div>';
+        } else {
+          h += '<div class="tformula">$$' + ff + '$$</div>';
+        }
       }
       // d / cond 在构建阶段已经做过转义与 <b> 处理，这里直接输出，不能再 esc 一次
-      if (t.d) h += '<div class="body"><span class="lb">符号含义</span>' + t.d + '</div>';
-      if (t.cond) h += '<div class="body tcond"><span class="lb">适用条件</span>' + t.cond + '</div>';
+      if (t.d) h += '<div class="body"><span class="lb">符号含义</span>' + codeMath(t.d) + '</div>';
+      if (t.cond) h += '<div class="body tcond"><span class="lb">适用条件</span>' + codeMath(t.cond) + '</div>';
       h += '<div class="row">';
       h += '<button class="kp" data-act="kpq" data-kp="' + t.kp + '">' + esc(kpName(t.kp)) + ' ›</button>';
       h += '<button class="kp" data-act="kpq" data-kp="' + t.kp + '">相关题目 ' + c + ' 道 ›</button>';
