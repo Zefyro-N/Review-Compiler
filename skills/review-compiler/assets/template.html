@@ -90,6 +90,19 @@ input{font-family:inherit;font-size:1rem;color:inherit}
   .fbtn{flex:0 0 auto;max-width:44%}
 }
 
+/* 手机端导航：不用 position:fixed（真机上可能落到可视区外，点不到），
+   改用正文上方的流内吸顶标签条；宽屏仍用顶栏里的原导航 */
+.mtabs{display:none}
+@media (max-width:899px){
+  .mtabs{display:flex;gap:6px;overflow:visible;position:sticky;top:var(--hh,0px);z-index:52;
+    background:var(--card);border-bottom:1px solid var(--border);padding:8px 12px}
+  .mtabs button{flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;
+    padding:8px 4px;font-size:.8rem;color:var(--text-2);background:var(--bg-soft);
+    border:1px solid var(--border);border-radius:6px;white-space:nowrap}
+  .mtabs button .ic{font-family:var(--mono);font-size:.76rem;font-weight:700;opacity:.8}
+  .mtabs button.on{color:#fff;background:var(--primary);border-color:var(--primary);font-weight:700}
+  .mtabs button.on .ic{opacity:1}
+}
 /* 布局 */
 .wrap{max-width:860px;margin:0 auto;padding:12px 12px 30px}
 @media(min-width:900px){.wrap{max-width:920px;padding:18px 20px 60px}}
@@ -287,6 +300,11 @@ input{font-family:inherit;font-size:1rem;color:inherit}
   .nav button.on{border-top-color:transparent;border-bottom-color:var(--primary);background:var(--primary-light)}
   .nav button .ic{font-size:.78rem}
 }
+@media (max-width:899px){
+  /* 真机上 position:fixed 底栏可能落到可视区外（点不到），窄屏一律改用正文上方的流内标签条 */
+  .nav{display:none}
+  body{padding-bottom:24px}
+}
 /* 例文块（主观题范文）：浅底 + 左侧色条 + 右上角一键复制 */
 .essayblk{position:relative;margin:10px 0;padding:14px 16px 12px;border:1px solid var(--border);
   border-left:3px solid var(--primary);border-radius:6px;background:var(--bg-soft)}
@@ -363,6 +381,7 @@ hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
   <button id="toTop" title="回到顶部" aria-label="回到顶部">↑</button>
 </header>
 
+<div class="mtabs" id="mtabs"></div>
 <main class="wrap" id="main"></main>
 
 <footer class="foot" id="foot">
@@ -787,6 +806,20 @@ function termHay(t){
   return [t.t, (t.a||[]).join(' '), (t.tags||[]).join(' '), (t.sym||[]).join(' '),
           t.model||'', kpName(t.kp), t.d||'', t.cond||'', t.f||'', relNames].join(' ').toLowerCase();
 }
+
+/* 手机端标签条：与 #nav 同源，但放在正文流里，绝不依赖固定定位 */
+function renderMTabs(){
+  const box = document.getElementById('mtabs');
+  if (!box) return;
+  const items = [['bank','题','题库'], ['kp','点','知识点']];
+  if (DATA.guide && DATA.guide.length) items.push(['guide','讲','考点精讲']);
+  if (DATA.terms && DATA.terms.length) items.push(['term','名','公式表']);
+  box.innerHTML = items.map(function(it){
+    return '<button data-v="'+it[0]+'"'+(state.v===it[0]?' class="on"':'')+'>'+
+           '<span class="ic">'+it[1]+'</span><span>'+it[2]+'</span></button>';
+  }).join('');
+}
+
 function termView(){
   const q = state.term || '';
   if (state.tmodel){
@@ -953,7 +986,7 @@ document.addEventListener('click', e=>{
   const sc = e.target.closest('[data-scope]');
   if (sc){ state.scope = sc.dataset.scope;
     document.querySelectorAll('[data-scope]').forEach(x=>x.classList.toggle('on', x===sc)); return; }
-  const nav = e.target.closest('#nav button');
+  const nav = e.target.closest('#nav button, #mtabs button');
   if (nav){ state.v = nav.dataset.v; state.kpd = null; render(); window.scrollTo(0,0); persist(); return; }
 });
 /* 回到顶部：滚动超过一屏才出现 */
@@ -1017,6 +1050,7 @@ function doCopy(btn){
 function render(){
   document.documentElement.style.fontSize = state.fs+'px';
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===state.v));
+  renderMTabs();
   fbar();
   if (state.v==='bank') bankView();
   else if (state.v==='kp'){ if (state.kpd) kpQuestions(state.kpd); else kpView(); }
