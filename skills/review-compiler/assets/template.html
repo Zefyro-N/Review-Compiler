@@ -34,7 +34,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html{font-size:15px}
 body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:1rem;line-height:1.72;
-  padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+  padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
 input{font-family:inherit;font-size:1rem;color:inherit}
 :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
@@ -121,6 +121,8 @@ input{font-family:inherit;font-size:1rem;color:inherit}
 .tg-t.code{background:rgba(16,120,90,.14);color:#0f7a5a}
 .tg-t.short{background:rgba(190,70,110,.14);color:#a3385f}
 /* 题目来源标签（如 Python123 / 教材 / 讲义） */
+.tg-src.orig{background:rgba(31,109,74,.12);color:#1f6d4a;border-color:rgba(31,109,74,.3)}
+.tg-src.add{background:rgba(90,100,120,.12);color:#5b6b7e;border-color:rgba(90,100,120,.28)}
 .tg-src{font-size:.64rem;padding:1px 7px;border-radius:999px;background:rgba(180,60,30,.12);
   color:#a33d1c;font-weight:700;border:1px solid rgba(180,60,30,.25)}
 .yr{font-size:.66rem;color:var(--text-3);border:1px solid var(--border);border-radius:999px;padding:1px 6px}
@@ -169,7 +171,7 @@ input{font-family:inherit;font-size:1rem;color:inherit}
 .qnav .btn{flex:1;text-align:center}
 
 /* 知识点详解 */
-.kpwrap{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:11px;
+.kpwrap{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:11px;overflow-wrap:anywhere;
   box-shadow:var(--shadow)}
 .kpwrap h2{font-size:1.02rem;margin-bottom:2px}
 .kpwrap .sec{font-size:.7rem;color:var(--text-3);margin-bottom:8px}
@@ -190,14 +192,13 @@ input{font-family:inherit;font-size:1rem;color:inherit}
 
 /* 底栏 */
 /* ---------- 考点精讲 ---------- */
-.gbar{display:flex;gap:6px;overflow-x:auto;padding:8px 0 9px;-webkit-overflow-scrolling:touch;
-  position:sticky;top:var(--hh,0px);z-index:40;background:var(--bg);scrollbar-width:none;
+.gbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0 9px;
+  position:sticky;top:var(--hh,0px);z-index:40;background:var(--bg);
   box-shadow:0 6px 8px -8px rgba(0,0,0,.35)}
-.gbar::-webkit-scrollbar{display:none}
 .gbar button{flex:none;font-size:.76rem;padding:5px 11px;border-radius:999px;border:1px solid var(--border);
   background:var(--card);color:var(--text-2);white-space:normal;line-height:1.35;text-align:center}
 .gbar button.on{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700}
-.gdoc{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:18px 20px 22px}
+.gdoc{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:18px 20px 22px;overflow-wrap:anywhere}
 .gdoc h1{font-size:1.16rem;margin:0 0 4px;line-height:1.4}
 .gdoc .gsec{font-size:.7rem;color:var(--text-3);margin-bottom:14px}
 .gdoc h2{font-size:.98rem;margin:22px 0 8px;padding-left:9px;border-left:3px solid var(--primary);line-height:1.5}
@@ -217,7 +218,12 @@ input{font-family:inherit;font-size:1rem;color:inherit}
 .gdoc .qref:hover{background:rgba(16,120,90,.2)}
 .gtoc{margin:0 0 16px;padding:10px 14px;background:var(--bg-soft);border-radius:6px;font-size:.82rem}
 .gtoc b{display:block;margin-bottom:6px;color:var(--text-2);font-size:.74rem;letter-spacing:.5px}
-.gtoc a{display:inline-block;margin:0 12px 4px 0;color:var(--primary);text-decoration:none;border-bottom:1px dashed transparent}
+.gtoc a{display:inline-block;margin:0 12px 4px 0;color:var(--primary);text-decoration:none;
+  border-bottom:1px dashed transparent;overflow-wrap:anywhere}
+@media (max-width:640px){
+  /* 手机上目录改成竖排条目：一行一条，不会挤成半截 */
+  .gtoc a{display:block;margin:0 0 6px;padding-left:2px;line-height:1.5}
+}
 .gtoc a:hover{border-bottom-color:var(--primary)}
 .gact{display:flex;gap:8px;margin-top:18px;padding-top:14px;border-top:1px dashed var(--border);flex-wrap:wrap}
 @media (max-width:640px){
@@ -400,7 +406,7 @@ const TAGS = [...new Set(Q.map(q=>q.tag).filter(Boolean))];
 const POF = {}; Q.forEach(q => { if (!POF[q.y]) POF[q.y] = q.paper || ''; });
 const ylabel = y => y + (POF[y] ? ' ' + POF[y] : '');
 const state = {
-  tkp: 'all', tmodel: null, v:'bank', type:'all', year:'all', kp:'all', fs:15,
+  tkp: 'all', tmodel: null, tag: 'all', v:'bank', type:'all', year:'all', kp:'all', fs:15,
   sheet:null, marks:{}, history:[], term:'', kpd:null, arr:[], shown:0, origin:null, y:0, backV:null};
 
 /* ---------- 工具 ---------- */
@@ -470,7 +476,7 @@ function card(q, opt){
   let h = '<article class="card" id="q-'+q.id+'">';
   h += '<div class="ch"><span class="no">'+esc(q.y)+' '+esc(q.paper||'')+'</span>';
   h += '<span class="tg-t '+q.t+'">'+TN[q.t]+'</span>';
-  if (q.tag) h += '<span class="tg-src" title="题目来源">'+esc(q.tag)+'</span>';
+  if (q.tag) h += '<span class="tg-src '+(q.tag==='原题'?'orig':(q.tag==='补充'?'add':''))+'" title="题目来源">'+esc(q.tag)+'</span>';
   h += '<span class="yr">第 '+(opt.no||q.n)+' 题</span>';
   if (q.fam && q.fam.count>1) h += '<span class="fr">同型 '+q.fam.count+' 次</span>';
   h += '</div>';
@@ -532,6 +538,7 @@ function filterQ(){
   if (state.year !== 'all') arr = arr.filter(q=>q.y===state.year);
   if (state.type !== 'all') arr = arr.filter(q=>q.t===state.type);
   if (state.kp !== 'all') arr = arr.filter(q=>q.kp.indexOf(state.kp)>=0);
+  if (state.tag !== 'all') arr = arr.filter(q=>q.tag===state.tag);
   return arr;
 }
 function bankView(){
@@ -545,7 +552,8 @@ function headInfo(){
   el.innerHTML = '<span>共 <b>'+n+'</b> 题'+(n&&s<n?'（已显示 '+s+'）':'')+'</span>' +
     (state.year!=='all'?'<span>来源 '+esc(ylabel(state.year))+'</span>':'') +
     (state.type!=='all'?'<span>题型 '+TN[state.type]+'</span>':'') +
-    (state.kp!=='all'?'<span>知识点 '+esc(kpName(state.kp))+'</span>':'');
+    (state.kp!=='all'?'<span>知识点 '+esc(kpName(state.kp))+'</span>':'') +
+    (state.tag!=='all'?'<span>题源 '+esc(state.tag)+'</span>':'');
 }
 function grpHead(y){
   const n = Q.filter(q=>q.y===y).length;
@@ -609,13 +617,22 @@ function fbar(){
   TYPE_ORDER.forEach(t=>{ const c = Q.filter(q=>q.t===t).length; if (!c) return;
     h += '<option value="'+t+'"'+(state.type===t?' selected':'')+'>'+TN[t]+'（'+c+'）</option>'; });
   h += '</select></label>';
+  if (TAGS.length){
+    h += '<label class="sel"><span>题源</span><select id="fTag">';
+    h += '<option value="all"'+(state.tag==='all'?' selected':'')+'>全部</option>';
+    TAGS.forEach(tg=>{ const c = Q.filter(q=>q.tag===tg).length;
+      h += '<option value="'+esc(tg)+'"'+(state.tag===tg?' selected':'')+'>'+esc(tg)+'（'+c+'）</option>'; });
+    h += '</select></label>';
+  }
   if (state.kp !== 'all') h += '<button class="fbtn on" data-act="clearp">'+esc(kpName(state.kp))+' ✕</button>';
-  if (state.year!=='all'||state.type!=='all'||state.kp!=='all') h += '<button class="fbtn" data-act="reset">重置</button>';
+  if (state.year!=='all'||state.type!=='all'||state.kp!=='all'||state.tag!=='all') h += '<button class="fbtn" data-act="reset">重置</button>';
   el.innerHTML = h;
   const s1 = $('#fYear');
   if (s1) s1.onchange = ()=>{ state.year = s1.value; render(); };
   const s2 = $('#fType');
   if (s2) s2.onchange = ()=>{ state.type = s2.value; render(); };
+  const s3 = $('#fTag');
+  if (s3) s3.onchange = ()=>{ state.tag = s3.value; render(); };
 }
 
 /* ---------- 视图：按知识点 ---------- */
@@ -653,10 +670,28 @@ function kpQuestions(id){
   if (gch) h += '<div style="margin-top:10px"><button class="btn" data-act="goid" data-id="'+gch.id+'">看考点精讲：'+esc(gch.title)+' ›</button></div>';
   h += '</div>';
   const arr = Q.filter(q=>q.kp.indexOf(id)>=0);
-  state.arr = arr; state.shown = arr.length;
+  state.arr = arr; state.shown = Math.min(PAGE, arr.length);
   h += '<div class="head"><span>本知识点相关真题 <b>'+arr.length+'</b> 道</span></div>';
-  h += '<div id="list">'+arr.map(q=>card(q)).join('')+'</div>';
+  h += '<div id="list">'+arr.slice(0, state.shown).map(q=>card(q)).join('')+'</div>';
+  h += '<div id="sent"></div>';
   $('#main').innerHTML = h; tex($('#main'));
+  // 手机上一次性塞几十张卡会卡住，这里复用题库的「滚到底自动加载」
+  if (state.shown < arr.length){
+    const io = new IntersectionObserver(es=>{
+      if (!es.some(x=>x.isIntersecting)) return;
+      const n = Math.min(state.shown + PAGE, arr.length);
+      const box = document.getElementById('list');
+      if (box){
+        const frag = document.createElement('div');
+        frag.innerHTML = arr.slice(state.shown, n).map(q=>card(q)).join('');
+        while (frag.firstChild) box.appendChild(frag.firstChild);
+        tex(box);
+      }
+      state.shown = n;
+      if (state.shown >= arr.length) io.disconnect();
+    }, {rootMargin:'600px'});
+    io.observe(document.getElementById('sent'));
+  }
 }
 function backToOrigin(){
   const from = state.origin;
@@ -897,7 +932,7 @@ document.addEventListener('click', e=>{
     if (act==='kpback'){ state.kpd = null; render(); window.scrollTo(0,0); return; }
     if (act==='back'){ backToOrigin(); return; }
     if (act==='clearp'){ state.kp='all'; render(); return; }
-    if (act==='reset'){ state.kp='all'; state.type='all'; state.year='all'; render(); return; }
+    if (act==='reset'){ state.kp='all'; state.type='all'; state.year='all'; state.tag='all'; render(); return; }
     if (act==='prev'){ gotoAdj(b, -1); return; }
     if (act==='next'){ gotoAdj(b, 1); return; }
     if (act==='about'){ if (state.v!=='about') state.backV = state.v; state.v='about'; render(); return; }
@@ -994,7 +1029,7 @@ function render(){
 const SKEY = 'linalg-bank-v2';
 function persist(){
   try{ localStorage.setItem(SKEY, JSON.stringify({
-    fs:state.fs, v:state.v, gd:state.gd, tkp:state.tkp, term:state.term, tmodel:state.tmodel, type:state.type, year:state.year, kp:state.kp, history:state.history||[],
+    fs:state.fs, v:state.v, gd:state.gd, tkp:state.tkp, term:state.term, tmodel:state.tmodel, tag:state.tag, type:state.type, year:state.year, kp:state.kp, history:state.history||[],
     y:Math.round(window.scrollY), n:state.shown
   })); }catch(e){}
 }
@@ -1008,6 +1043,7 @@ try{
   if (r.gd) state.gd = r.gd;
   if (r.tkp) state.tkp = r.tkp;
   if (r.tmodel) state.tmodel = r.tmodel;
+  if (r.tag) state.tag = r.tag;
   if (typeof r.term === 'string') state.term = r.term;
   if (r.type) state.type = r.type;
   if (r.year) state.year = r.year;
