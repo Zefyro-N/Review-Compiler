@@ -2,6 +2,14 @@
 
 本项目的版本记录。版本号对应 `package.json` 的 `version`。
 
+## 1.0.9 — 修知识点正文公式不渲染（重构时漏掉 tex）+ 加载兜底
+
+- **严重回归**：`kpQuestions` 改成增量渲染时，把原来的 `tex($('#main'))` 一并删掉了，导致**知识点正文里的 `$…$` 全部原样显示**（页面上一片 `\Delta t=\dfrac{…}`）。修法：innerHTML 之后先对 `.kpwrap` 调用 `tex()`，再对题库卡片走 `incRender`。
+- 给 `incRender` 加两个兜底：
+  1. 列表尾部一个「继续显示更多」按钮（`flushInc` 同一实现），万一某浏览器不触发 scroll，点一下也能继续；
+  2. 前 20 秒内每 600ms 主动 `check()` 一次（`timer` 需先声明为 `let`，否则在 TDZ 里被 `stop()` 引用会抛 ReferenceError）。
+- 自查口径补充：`rawDollar`（页面可见的 `$` 个数）必须为 0，只看 `katex-error == 0` 会漏掉「压根没渲染」的情况——这次就是漏在这。
+
 ## 1.0.8 — 所有长列表统一改为「滚到底再加载」
 
 - 新增通用 `incRender(box, units, makeHtml, {chunk, margin})`：分批建节点、**只对新批次跑 KaTeX**、滚到距底 `margin` 内追加，并暴露 `flushInc()` 供目录/关联跳转时补渲染。

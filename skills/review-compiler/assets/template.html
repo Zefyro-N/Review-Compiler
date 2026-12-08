@@ -693,6 +693,9 @@ function kpQuestions(id){
   h += '<div class="head"><span>本知识点相关真题 <b>'+arr.length+'</b> 道</span></div>';
   h += '<div id="list"></div>';
   $('#main').innerHTML = h;
+  // 知识点正文（含 $…$ 公式）必须先渲染——上一版把它落下了，页面上会直接露出 $\Delta t=…$
+  const kw = document.querySelector('#main .kpwrap');
+  if (kw) tex(kw);
   // 与题库列表同一套「滚到底再加载」：知识点下可能有几十道题，一次性塞进 DOM 手机会卡死
   incRender(document.getElementById('list'), arr, q=>card(q), {chunk: PAGE, margin: 800});
   state.shown = arr.length;
@@ -1065,15 +1068,27 @@ function incRender(box, units, makeHtml, opt){
     tex(tmp);                       // 只对新批次跑 KaTeX
     while (tmp.firstChild) box.insertBefore(tmp.firstChild, sent);
     shown = end;
+    syncMore();
     return shown >= units.length;
+  };
+  // 兜底按钮：万一某个浏览器不触发 scroll（或用户不知道要往下滑），点一下继续加载
+  const more = document.createElement('button');
+  more.className = 'btn inc-more';
+  more.style.cssText = 'display:block;width:100%;margin:10px 0';
+  more.textContent = '继续显示';
+  const syncMore = function(){
+    const left = units.length - shown;
+    if (left <= 0){ more.remove(); return; }
+    more.textContent = '继续显示更多（还有 ' + left + ' 个单元）';
   };
   box.innerHTML = '';
   box.appendChild(sent);
+  box.appendChild(more);
   // 与题库列表一致的「滚到底再加载」逻辑：监听 scroll + rAF 节流，
   // 不用 IntersectionObserver（它在首屏就可能连触发，导致一次把全部内容加载完）。
-  let busy = false;
+  let busy = false, timer = null;
   const stop = function(){ removeEventListener('scroll', onScroll, {passive:true});
-                           removeEventListener('resize', onScroll); };
+                           removeEventListener('resize', onScroll); if (timer) clearInterval(timer); };
   const check = function(){
     if (done || busy) return;
     const rect = sent.getBoundingClientRect();
@@ -1086,10 +1101,18 @@ function incRender(box, units, makeHtml, opt){
   // 直接同步检查：headless/后台页里 requestAnimationFrame 可能不触发，
   // 用它做节流会让「滚到底」永远不追加（踩过一次）。
   const onScroll = function(){ check(); };
-  box.__flush = function(){ while (!step()) {} done = true; sent.remove(); stop(); };
-  if (step()){ done = true; sent.remove(); return; }
+  box.__flush = function(){ while (!step()) {} done = true; sent.remove(); more.remove(); stop(); };
+  more.addEventListener('click', function(){
+    if (step()){ done = true; sent.remove(); more.remove(); stop(); }
+  });
+  if (step()){ done = true; sent.remove(); more.remove(); return; }
   addEventListener('scroll', onScroll, {passive:true});
   addEventListener('resize', onScroll);
+  let ticks = 0;
+  timer = setInterval(function(){
+    if (done || ++ticks > 33){ if (timer) clearInterval(timer); return; }
+    check();
+  }, 600);
   // 首屏补满：页面还不够高、根本滚不动时，scroll 事件永远不会来，
   // 这里主动再补几批，保证「一屏内能看到的都渲染完」而不是停在 2 节。
   let guard = 0;
