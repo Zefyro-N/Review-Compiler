@@ -689,29 +689,15 @@ function kpQuestions(id){
   if (gch) h += '<div style="margin-top:10px"><button class="btn" data-act="goid" data-id="'+gch.id+'">看考点精讲：'+esc(gch.title)+' ›</button></div>';
   h += '</div>';
   const arr = Q.filter(q=>q.kp.indexOf(id)>=0);
-  state.arr = arr; state.shown = Math.min(PAGE, arr.length);
+  state.arr = arr; state.shown = 0;
   h += '<div class="head"><span>本知识点相关真题 <b>'+arr.length+'</b> 道</span></div>';
-  h += '<div id="list">'+arr.slice(0, state.shown).map(q=>card(q)).join('')+'</div>';
-  h += '<div id="sent"></div>';
-  $('#main').innerHTML = h; tex($('#main'));
-  // 手机上一次性塞几十张卡会卡住，这里复用题库的「滚到底自动加载」
-  if (state.shown < arr.length){
-    const io = new IntersectionObserver(es=>{
-      if (!es.some(x=>x.isIntersecting)) return;
-      const n = Math.min(state.shown + PAGE, arr.length);
-      const box = document.getElementById('list');
-      if (box){
-        const frag = document.createElement('div');
-        frag.innerHTML = arr.slice(state.shown, n).map(q=>card(q)).join('');
-        while (frag.firstChild) box.appendChild(frag.firstChild);
-        tex(box);
-      }
-      state.shown = n;
-      if (state.shown >= arr.length) io.disconnect();
-    }, {rootMargin:'600px'});
-    io.observe(document.getElementById('sent'));
-  }
+  h += '<div id="list"></div>';
+  $('#main').innerHTML = h;
+  // 与题库列表同一套「滚到底再加载」：知识点下可能有几十道题，一次性塞进 DOM 手机会卡死
+  incRender(document.getElementById('list'), arr, q=>card(q), {chunk: PAGE, margin: 800});
+  state.shown = arr.length;
 }
+
 function backToOrigin(){
   const from = state.origin;
   state.origin = null; state.kpd = null; state.v = 'bank';
@@ -740,20 +726,28 @@ function guideView(){
   if (cur.intro) h += '<div class="gintro">'+cur.intro+'</div>';
   if (cur.subs.length){
     h += '<div class="gtoc"><b>本篇目录</b>';
-    cur.subs.forEach((s2,i)=>{ h += '<a href="#'+s2.id+'" data-act="ganchor" data-id="'+s2.id+'">'+(i+1)+'. '+esc(s2.title)+'</a>'; });
+    cur.subs.forEach((s2,i)=>{ h += '<a href="javascript:void 0" data-act="ganchor" data-id="'+s2.id+'">'+(i+1)+'. '+esc(s2.title)+'</a>'; });
     h += '</div>';
-    cur.subs.forEach(s2=>{
-      h += '<h2 id="'+s2.id+'">'+esc(s2.title)+'</h2>' + s2.html;
-    });
   }
+  $('#main').innerHTML = h + '</div>';
+  // 正文按小节分批渲染：首屏先给 2 节，滚动再追加，避免一章几千字 + 十几段代码一次性上屏
+  const gd = document.querySelector('.gdoc');
+  if (gd && cur.subs.length){
+    const hold = document.createElement('div');
+    hold.id = 'gbody';
+    gd.appendChild(hold);
+    incRender(hold, cur.subs, s2=>'<h2 id="'+s2.id+'">'+esc(s2.title)+'</h2>' + s2.html, {chunk: 2, margin: '900px'});
+  }
+  // 底部操作区
+  h = '';
   h += '<div class="gact">';
   if (cnt) h += '<button class="btn" data-act="gkpq" data-kp="'+(cur.kp[0]||'')+'">看这 ' + cnt + ' 道相关题目 ›</button>';
   const i = G.findIndex(c=>c.id===cur.id);
   if (i > 0) h += '<button class="btn" data-act="gch" data-id="'+G[i-1].id+'">‹ 上一章</button>';
   if (i < G.length-1) h += '<button class="btn" data-act="gch" data-id="'+G[i+1].id+'">下一章 ›</button>';
-  h += '</div></div>';
-  $('#main').innerHTML = h;
-  tex($('#main'));
+  h += '</div>';
+  gd.insertAdjacentHTML('beforeend', h);
+  tex(gd);
 }
 
 /* 从讲义里的 [[q:id]] 跳到题库并展开该题 */
@@ -873,60 +867,64 @@ function renderTerms(){
     el.innerHTML = '<div class="muted">没有匹配的公式。试试更短的关键词：磁场 / 电场 / 电容 / 感应 / 安培 / 高斯 / 相对论；也可按上面的章节按钮浏览全部。</div>';
     return;
   }
-  // 按 章 → 模型族 分组，形成关系树
+  // 先把结果按「模型族」切成单元：组头 + 组内公式，再交给 incRender 分批挂载
   const groups = [];
   arr.forEach(t=>{
-    const g = groups.find(x=>x.model===(t.model||kpName(t.kp)));
-    if (g) g.items.push(t); else groups.push({model: t.model||kpName(t.kp), kp:t.kp, items:[t]});
+    const key = t.model || kpName(t.kp);
+    const g = groups.find(x=>x.key===key);
+    if (g) g.items.push(t); else groups.push({key:key, kp:t.kp, items:[t]});
   });
-  let h = '';
+  const units = [];
   groups.forEach(g=>{
-    h += '<div class="tgroup"><div class="tg-h">' + esc(g.model) + '<span class="tg-c">' + g.items.length + '</span></div>';
-    h += '<div class="tline">' + g.items.map(x=>'<a href="javascript:void 0" data-tjump="'+x.id+'">'+esc(x.t)+'</a>').join('<i>·</i>') + '</div>';
-    g.items.forEach(t=>{
-      const c = Q.filter(x => x.kp.indexOf(t.kp) >= 0).length;
-      h += '<div class="kpwrap term" id="tm-'+t.id+'">';
-      h += '<h2>' + esc(t.t) + (t.a && t.a.length ? ' <span class="alias">' + esc(t.a.join(' / ')) + '</span>' : '') + '</h2>';
-      if (t.f){
-        const ff = String(t.f).trim().replace(/^\$+/, '').replace(/\$+$/, '');
-        // f 通常是 LaTeX 公式；但名词速查类科目会把「代码示例」也放在 f 里
-        // （如 a = [1,2]; b = a 这种），直接当公式渲染必然报错。无反斜杠且含代码符号 → 按代码块显示。
-        const isCode = !/\\/.test(ff) && /(__|\(|\[|\]|\{|\}|#|;)/.test(ff);
-        if (isCode){
-          h += '<div class="codeblk"><pre class="code" data-lang="text"><code>' + esc(ff) + '</code></pre></div>';
-        } else {
-          h += '<div class="tformula">$$' + ff + '$$</div>';
-        }
-      }
-      // d / cond 在构建阶段已经做过转义与 <b> 处理，这里直接输出，不能再 esc 一次
-      if (t.d) h += '<div class="body"><span class="lb">符号含义</span>' + codeMath(t.d) + '</div>';
-      if (t.cond) h += '<div class="body tcond"><span class="lb">适用条件</span>' + codeMath(t.cond) + '</div>';
-      h += '<div class="row">';
-      h += '<button class="kp" data-act="kpq" data-kp="' + t.kp + '">' + esc(kpName(t.kp)) + ' ›</button>';
-      h += '<button class="kp" data-act="kpq" data-kp="' + t.kp + '">相关题目 ' + c + ' 道 ›</button>';
-      h += '</div>';
-      if (t.rel && t.rel.length){
-        const rel = t.rel.map(id=>TERMID[id]).filter(Boolean);
-        if (rel.length) h += '<div class="trel"><span class="lb">关联</span>' + rel.map(r=>'<a href="javascript:void 0" data-tjump="'+r.id+'">'+esc(r.t)+'</a>').join('') + '</div>';
-      }
-      h += '</div>';
-    });
-    h += '</div>';
+    units.push({type:'group', g:g});
+    g.items.forEach(t=>units.push({type:'term', t:t}));
   });
-  el.innerHTML = h;
-  tex(el);
-  el.querySelectorAll('[data-tjump]').forEach(a=>{
-    a.addEventListener('click', ()=>{
+  incRender(el, units, u=>{
+    if (u.type==='group'){
+      const g = u.g;
+      return '<div class="tgroup"><div class="tg-h">' + esc(g.key) + '<span class="tg-c">' + g.items.length + '</span></div>' +
+             '<div class="tline">' + g.items.map(x=>'<a href="javascript:void 0" data-tjump="'+x.id+'">'+esc(x.t)+'</a>').join('<i>·</i>') + '</div></div>';
+    }
+    return termCard(u.t);
+  }, {chunk: 8});
+  // 事件委托：滚动追加后新节点也要能点
+  if (!el.__bound){
+    el.__bound = true;
+    el.addEventListener('click', e=>{
+      const a = e.target.closest('[data-tjump]');
+      if (!a) return;
       const t = TERMID[a.dataset.tjump]; if (!t) return;
-      // 目标不在当前筛选结果里时，先放宽筛选
       if (state.tkp!=='all' && t.kp!==state.tkp) state.tkp = 'all';
+      if (state.tmodel && t.model!==state.tmodel) state.tmodel = null;
       state.term = ''; render();
-      const el2 = document.getElementById('tm-'+t.id);
+      let el2 = document.getElementById('tm-'+t.id);
+      if (!el2){ flushInc(document.querySelector('#tlist')); el2 = document.getElementById('tm-'+t.id); }
       if (el2){ el2.classList.add('hit');
         window.scrollTo({top: el2.getBoundingClientRect().top+window.scrollY-90, behavior:'smooth'});
         setTimeout(()=>el2.classList.remove('hit'), 1800); }
     });
-  });
+  }
+}
+/* 单张公式卡片（供增量渲染复用） */
+function termCard(t){
+  const c = Q.filter(x => x.kp.indexOf(t.kp) >= 0).length;
+  let h = '<div class="kpwrap term" id="tm-'+t.id+'">';
+  h += '<h2>' + esc(t.t) + (t.a && t.a.length ? ' <span class="alias">' + esc(t.a.join(' / ')) + '</span>' : '') + '</h2>';
+  if (t.f){
+    const ff = String(t.f).trim().replace(/^\$+/, '').replace(/\$+$/, '');
+    const isCode = !/\\/.test(ff) && /(__|\(|\[|\]|\{|\}|#|;)/.test(ff);
+    if (isCode) h += '<div class="codeblk"><pre class="code" data-lang="text"><code>' + esc(ff) + '</code></pre></div>';
+    else h += '<div class="tformula">$$' + ff + '$$</div>';
+  }
+  if (t.d) h += '<div class="body"><span class="lb">符号含义</span>' + codeMath(t.d) + '</div>';
+  if (t.cond) h += '<div class="body tcond"><span class="lb">适用条件</span>' + codeMath(t.cond) + '</div>';
+  h += '<div class="row"><button class="kp" data-act="kpq" data-kp="' + t.kp + '">' + esc(kpName(t.kp)) + ' ›</button>' +
+       '<button class="kp" data-act="kpq" data-kp="' + t.kp + '">相关题目 ' + c + ' 道 ›</button></div>';
+  if (t.rel && t.rel.length){
+    const rel = t.rel.map(id=>TERMID[id]).filter(Boolean);
+    if (rel.length) h += '<div class="trel"><span class="lb">关联</span>' + rel.map(r=>'<a href="javascript:void 0" data-tjump="'+r.id+'">'+esc(r.t)+'</a>').join('') + '</div>';
+  }
+  return h + '</div>';
 }
 
 /* ---------- 视图：关于 / 版权与许可 ---------- */
@@ -972,7 +970,8 @@ document.addEventListener('click', e=>{
     if (act==='backhome'){ state.v = state.backV || 'bank'; state.backV = null; render(); window.scrollTo(0,0); return; }
     if (act==='copy'){ doCopy(b); return; }
     if (act==='gch'){ state.gd = b.dataset.id; state.v='guide'; render(); window.scrollTo(0,0); persist(); return; }
-    if (act==='ganchor'){ const t=document.getElementById(b.dataset.id);
+    if (act==='ganchor'){ let t=document.getElementById(b.dataset.id);
+      if (!t){ flushInc(document.getElementById('gbody')); t=document.getElementById(b.dataset.id); }
       if (t) window.scrollTo({top:t.getBoundingClientRect().top+window.scrollY-64, behavior:'smooth'}); return; }
     if (act==='gkpq'){ const kp=b.dataset.kp; if (!kp) return;
       state.v='kp'; state.kpd=kp; render(); window.scrollTo(0,0); return; }
@@ -1045,6 +1044,62 @@ function doCopy(btn){
     navigator.clipboard.writeText(text).then(done).catch(fallback);
   } else fallback();
 }
+
+
+/* ---------- 通用增量渲染：任何「一次渲染一大片」的视图都走这里 ----------
+   一次只建 chunk 个节点并 tex() 这一批，滚到距底部 margin 内再追加下一批。
+   避免手机上一次性把上百个 KaTeX 公式/代码块塞进 DOM 造成卡顿或白屏。 */
+function incRender(box, units, makeHtml, opt){
+  if (!box) return;
+  opt = opt || {};
+  const chunk = opt.chunk || 12;
+  const margin = opt.margin || 800;
+  let shown = 0, done = false;
+  const sent = document.createElement('div');
+  sent.className = 'sentinel';
+  const step = function(){
+    if (shown >= units.length) return true;
+    const end = Math.min(shown + chunk, units.length);
+    const tmp = document.createElement('div');
+    tmp.innerHTML = units.slice(shown, end).map(makeHtml).join('');
+    tex(tmp);                       // 只对新批次跑 KaTeX
+    while (tmp.firstChild) box.insertBefore(tmp.firstChild, sent);
+    shown = end;
+    return shown >= units.length;
+  };
+  box.innerHTML = '';
+  box.appendChild(sent);
+  // 与题库列表一致的「滚到底再加载」逻辑：监听 scroll + rAF 节流，
+  // 不用 IntersectionObserver（它在首屏就可能连触发，导致一次把全部内容加载完）。
+  let busy = false;
+  const stop = function(){ removeEventListener('scroll', onScroll, {passive:true});
+                           removeEventListener('resize', onScroll); };
+  const check = function(){
+    if (done || busy) return;
+    const rect = sent.getBoundingClientRect();
+    if (rect.top >= window.innerHeight + margin) return;
+    busy = true;
+    try {
+      if (step()){ done = true; sent.remove(); stop(); }
+    } finally { busy = false; }
+  };
+  // 直接同步检查：headless/后台页里 requestAnimationFrame 可能不触发，
+  // 用它做节流会让「滚到底」永远不追加（踩过一次）。
+  const onScroll = function(){ check(); };
+  box.__flush = function(){ while (!step()) {} done = true; sent.remove(); stop(); };
+  if (step()){ done = true; sent.remove(); return; }
+  addEventListener('scroll', onScroll, {passive:true});
+  addEventListener('resize', onScroll);
+  // 首屏补满：页面还不够高、根本滚不动时，scroll 事件永远不会来，
+  // 这里主动再补几批，保证「一屏内能看到的都渲染完」而不是停在 2 节。
+  let guard = 0;
+  while (!done && guard++ < 8 &&
+         document.documentElement.scrollHeight <= window.innerHeight + margin){
+    if (step()){ done = true; sent.remove(); stop(); }
+  }
+}
+
+function flushInc(box){ if (box && box.__flush) box.__flush(); }
 
 /* ---------- 渲染总入口 ---------- */
 function render(){
