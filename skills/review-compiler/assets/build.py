@@ -763,6 +763,7 @@ def build(subject_dir):
             "author": cfg["author"],
             "year": cfg.get("year", 2026),
             "types": cfg.get("types", {}),
+            "quiz": bool(cfg.get("quiz", False)),
             "years": years,
         },
         "kp": kps,

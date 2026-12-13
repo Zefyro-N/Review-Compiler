@@ -286,7 +286,9 @@ input{font-family:inherit;font-size:1rem;color:inherit}
   background:var(--primary-light);color:var(--primary);text-decoration:none;border:1px solid transparent}
 .term .trel a:hover{border-color:var(--primary)}
 /* ---------- 自测（作答 / 判分 / 进度） ---------- */
-.practice{margin:10px 0 2px}
+.practice{display:none;margin:10px 0 2px}
+body.quiz-on .practice{display:block}
+body.quiz-on .card > .opts{display:none}   /* 只隐藏卡片直属的静态选项；作答区里的选项要保留 */
 .practice .opts{display:flex;flex-direction:column;gap:6px}
 .practice .opt{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--border);
   border-radius:5px;background:var(--bg-soft);font-size:.9rem;text-align:left;width:100%;cursor:pointer}
@@ -417,6 +419,7 @@ hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
 <script>
 const DATA = __DATA__;
 const Q = DATA.qs, KP = {}, QM = {};
+const QUIZ = !!(DATA.meta && DATA.meta.quiz);
 const TERMID = {}; (DATA.terms||[]).forEach(t=>{ if (t.id) TERMID[t.id] = t; });
 DATA.kp.forEach(k => KP[k.id] = k);
 Q.forEach(q => QM[q.id] = q);
@@ -449,7 +452,7 @@ const TAGS = [...new Set(Q.map(q=>q.tag).filter(Boolean))];
 const POF = {}; Q.forEach(q => { if (!POF[q.y]) POF[q.y] = q.paper || ''; });
 const ylabel = y => y + (POF[y] ? ' ' + POF[y] : '');
 const state = {
-  tkp: 'all', tmodel: null, tag: 'all', v:'bank', type:'all', year:'all', kp:'all', fs:15,
+  tkp: 'all', tmodel: null, tag: 'all', quiz: false, v:'bank', type:'all', year:'all', kp:'all', fs:15,
   sheet:null, marks:{}, history:[], term:'', kpd:null, arr:[], shown:0, origin:null, y:0, backV:null};
 
 /* ---------- 工具 ---------- */
@@ -524,7 +527,7 @@ function card(q, opt){
   if (q.fam && q.fam.count>1) h += '<span class="fr">同型 '+q.fam.count+' 次</span>';
   h += '</div>';
   h += '<div class="stem">'+q.stem+'</div>';
-  h += '<div class="practice">'+practice(q)+'</div>';
+  if (QUIZ && q.key) h += '<div class="practice">'+practice(q)+'</div>';
   if (q.opts && q.opts.length){
     h += '<div class="opts">';
     q.opts.forEach((o,i)=>{
@@ -588,8 +591,9 @@ function filterQ(){
 }
 function bankView(){
   state.arr = filterQ(); state.shown = 0;
-  $('#main').innerHTML = '<div id="progress"></div><div class="head" id="lhead"></div><div id="list"></div><div id="sent"></div>';
-  progressBar();
+  $('#main').innerHTML = (state.quiz ? '<div id="progress"></div>' : '') +
+    '<div class="head" id="lhead"></div><div id="list"></div><div id="sent"></div>';
+  if (state.quiz) progressBar();
   more();
 }
 function headInfo(){
@@ -664,6 +668,9 @@ function fbar(){
   TYPE_ORDER.forEach(t=>{ const c = Q.filter(q=>q.t===t).length; if (!c) return;
     h += '<option value="'+t+'"'+(state.type===t?' selected':'')+'>'+TN[t]+'（'+c+'）</option>'; });
   h += '</select></label>';
+  if (QUIZ){
+    h += '<button class="fbtn'+(state.quiz?' on':'')+'" data-act="quiz" title="打开后每题先作答、再判分">'+(state.quiz?'自测中 ✕':'自测')+'</button>';
+  }
   if (TAGS.length){
     h += '<label class="sel"><span>题源</span><select id="fTag">';
     h += '<option value="all"'+(state.tag==='all'?' selected':'')+'>全部</option>';
@@ -995,6 +1002,7 @@ document.addEventListener('click', e=>{
     if (act==='back'){ backToOrigin(); return; }
     if (act==='clearp'){ state.kp='all'; render(); return; }
     if (act==='reset'){ state.kp='all'; state.type='all'; state.year='all'; state.tag='all'; render(); return; }
+    if (act==='quiz'){ state.quiz = !state.quiz; render(); persist(); return; }
     if (act==='prev'){ gotoAdj(b, -1); return; }
     if (act==='next'){ gotoAdj(b, 1); return; }
     if (act==='about'){ if (state.v!=='about') state.backV = state.v; state.v='about'; render(); return; }
@@ -1037,7 +1045,8 @@ document.addEventListener('click', e=>{
 
 $('#fontBtn').addEventListener('click', ()=>{
   const F=[14,15,16,17,19]; state.fs = F[(F.indexOf(state.fs)+1)%F.length];
-  document.documentElement.style.fontSize = state.fs+'px'; persist();
+  document.documentElement.style.fontSize = state.fs+'px';
+  document.body.classList.toggle('quiz-on', !!(QUIZ && state.quiz)); persist();
 });
 
 /* ---------- 一键复制代码（file:// 也可用） ---------- */
@@ -1192,7 +1201,7 @@ function answerAction(btn, act){
   bindInputs(card);
   decorateCard(card);
   if (act==='grade' || act==='self') openCard(card, true);
-  progressBar(); persist();
+  if (state.quiz) progressBar(); persist();
 }
 /* 输入框：边打边记，避免刷新丢失 */
 function bindInputs(root){
@@ -1291,6 +1300,7 @@ function progressBar(){
 /* ---------- 渲染总入口 ---------- */
 function render(){
   document.documentElement.style.fontSize = state.fs+'px';
+  document.body.classList.toggle('quiz-on', !!(QUIZ && state.quiz));
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.v===state.v));
   renderMTabs();
   fbar();
@@ -1305,7 +1315,7 @@ function render(){
 const SKEY = 'linalg-bank-v2';
 function persist(){
   try{ localStorage.setItem(SKEY, JSON.stringify({
-    fs:state.fs, v:state.v, gd:state.gd, tkp:state.tkp, term:state.term, tmodel:state.tmodel, tag:state.tag, type:state.type, year:state.year, kp:state.kp, history:state.history||[],
+    fs:state.fs, v:state.v, gd:state.gd, tkp:state.tkp, term:state.term, tmodel:state.tmodel, tag:state.tag, quiz:state.quiz, type:state.type, year:state.year, kp:state.kp, history:state.history||[],
     y:Math.round(window.scrollY), n:state.shown
   })); }catch(e){}
 }
@@ -1320,6 +1330,7 @@ try{
   if (r.tkp) state.tkp = r.tkp;
   if (r.tmodel) state.tmodel = r.tmodel;
   if (r.tag) state.tag = r.tag;
+  if (r.quiz && QUIZ) state.quiz = true;
   if (typeof r.term === 'string') state.term = r.term;
   if (r.type) state.type = r.type;
   if (r.year) state.year = r.year;
@@ -1329,6 +1340,7 @@ try{
 
 /* 兜底：旧版本存档或异常值不合法时回到题库 */
 if (['bank','kp','guide','term','about'].indexOf(state.v) < 0) state.v = 'bank';
+if (!QUIZ) state.quiz = false;   // 本文件没开自测：忽略上次残留的状态
 if (state.kpd && !KP[state.kpd]) state.kpd = null;
 if (state.kp !== 'all' && !KP[state.kp]) state.kp = 'all';
 if (state.year !== 'all' && YEARS.indexOf(state.year) < 0) state.year = 'all';
