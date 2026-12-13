@@ -285,6 +285,30 @@ input{font-family:inherit;font-size:1rem;color:inherit}
 .term .trel a{display:inline-block;margin:0 6px 0 0;padding:1px 8px;border-radius:999px;
   background:var(--primary-light);color:var(--primary);text-decoration:none;border:1px solid transparent}
 .term .trel a:hover{border-color:var(--primary)}
+/* ---------- 自测（作答 / 判分 / 进度） ---------- */
+.practice{margin:10px 0 2px}
+.practice .opts{display:flex;flex-direction:column;gap:6px}
+.practice .opt{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--border);
+  border-radius:5px;background:var(--bg-soft);font-size:.9rem;text-align:left;width:100%;cursor:pointer}
+.practice .opt .k{font-family:var(--mono);font-weight:700;color:var(--primary);flex:none}
+.practice .opt.picked{border-color:var(--primary);background:var(--primary-light)}
+.practice .opt.right{border-color:var(--success);background:rgba(31,109,74,.09)}
+.practice .opt.wrong{border-color:var(--danger);background:rgba(177,62,75,.08)}
+.practice .opt[disabled]{cursor:default;opacity:.92}
+.practice .response{width:100%;box-sizing:border-box;font:inherit;font-size:.92rem;padding:9px 11px;
+  border:1px solid var(--border);border-radius:5px;background:var(--card);color:var(--text);resize:vertical}
+.practice .response:focus{outline:2px solid var(--primary-light);border-color:var(--primary)}
+.practice .prow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.practice .prow .btn{flex:0 0 auto}
+.practice .fb{font-size:.82rem;font-weight:700}
+.practice .fb.ok{color:var(--success)}
+.practice .fb.no{color:var(--danger)}
+.practice .hintline{font-size:.74rem;color:var(--text-3);margin-top:6px}
+#progress{position:sticky;top:calc(var(--hh,0px));z-index:38;background:var(--card);
+  border-bottom:1px solid var(--border);padding:7px 12px;font-size:.76rem;color:var(--text-2);display:flex;
+  gap:10px;flex-wrap:wrap;align-items:center}
+#progress b{color:var(--primary);font-variant-numeric:tabular-nums}
+#progress .rate{margin-left:auto;font-weight:700;color:var(--accent)}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:55;display:flex;background:var(--card);
   border-top:1px solid var(--border);padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -2px 12px rgba(15,40,70,.07)}
 .nav button{flex:1;padding:6px 0 5px;font-size:.66rem;color:var(--text-3);border-top:2px solid transparent;
@@ -500,6 +524,7 @@ function card(q, opt){
   if (q.fam && q.fam.count>1) h += '<span class="fr">同型 '+q.fam.count+' 次</span>';
   h += '</div>';
   h += '<div class="stem">'+q.stem+'</div>';
+  h += '<div class="practice">'+practice(q)+'</div>';
   if (q.opts && q.opts.length){
     h += '<div class="opts">';
     q.opts.forEach((o,i)=>{
@@ -537,6 +562,7 @@ function openCard(el, scroll){
   el.classList.add('open');
   const b = el.querySelector('[data-act="acc"]');
   if (b) b.textContent = '收起答案与详解';
+  if (typeof decorateCard === 'function') decorateCard(el);
   if (scroll) scrollCard(el);
 }
 function closeCard(el){
@@ -562,7 +588,8 @@ function filterQ(){
 }
 function bankView(){
   state.arr = filterQ(); state.shown = 0;
-  $('#main').innerHTML = '<div class="head" id="lhead"></div><div id="list"></div><div id="sent"></div>';
+  $('#main').innerHTML = '<div id="progress"></div><div class="head" id="lhead"></div><div id="list"></div><div id="sent"></div>';
+  progressBar();
   more();
 }
 function headInfo(){
@@ -596,6 +623,7 @@ function more(){
   });
   tex(tmp);
   while (tmp.firstChild) list.appendChild(tmp.firstChild);
+  bindInputs(list);
   state.shown = end;
   headInfo(); obs();
 }
@@ -972,6 +1000,7 @@ document.addEventListener('click', e=>{
     if (act==='about'){ if (state.v!=='about') state.backV = state.v; state.v='about'; render(); return; }
     if (act==='backhome'){ state.v = state.backV || 'bank'; state.backV = null; render(); window.scrollTo(0,0); return; }
     if (act==='copy'){ doCopy(b); return; }
+    if (act==='pick' || act==='grade' || act==='self' || act==='redo'){ answerAction(b, act); return; }
     if (act==='gch'){ state.gd = b.dataset.id; state.v='guide'; render(); window.scrollTo(0,0); persist(); return; }
     if (act==='ganchor'){ let t=document.getElementById(b.dataset.id);
       if (!t){ flushInc(document.getElementById('gbody')); t=document.getElementById(b.dataset.id); }
@@ -1123,6 +1152,141 @@ function incRender(box, units, makeHtml, opt){
 }
 
 function flushInc(box){ if (box && box.__flush) box.__flush(); }
+
+
+
+/* ---------- 自测交互 ---------- */
+function cardOf(el){ return el.closest('.card'); }
+function qOf(el){ const c = cardOf(el); return c ? QM[c.id.slice(2)] : null; }
+function answerAction(btn, act){
+  const card = cardOf(btn); if (!card) return;
+  const q = QM[card.id.slice(2)]; if (!q) return;
+  state.marks = state.marks || {};
+  const rec = state.marks[q.id] || {value:''};
+  if (act==='pick'){
+    if (typeof rec.correct==='boolean') return;
+    state.marks[q.id] = {value: btn.dataset.val};
+    card.querySelectorAll('.practice .opt').forEach(o=>{
+      o.classList.toggle('picked', o===btn);
+      o.setAttribute('aria-pressed', String(o===btn));
+    });
+    const g = card.querySelector('[data-act="grade"]'); if (g) g.disabled = false;
+    persist(); return;
+  }
+  if (act==='grade'){
+    if (!q.key || !String(rec.value||'').trim()) return;
+    let ok;
+    if (q.t==='choice') ok = String(rec.value).trim() === String(q.key).trim();
+    else if (q.t==='judge') ok = String(rec.value).trim() === String(q.key).trim();
+    else ok = gradeFill(q, rec.value);
+    state.marks[q.id] = {value: rec.value, correct: ok};
+  } else if (act==='self'){
+    state.marks[q.id] = {value: rec.value || '', correct: btn.dataset.score==='ok'};
+  } else if (act==='redo'){
+    delete state.marks[q.id];
+    card.classList.remove('open');
+    card.querySelector('.acc').innerHTML = '';
+    card.querySelector('.acc').dataset.built = '';
+  }
+  card.querySelector('.practice').innerHTML = practice(q);
+  bindInputs(card);
+  decorateCard(card);
+  if (act==='grade' || act==='self') openCard(card, true);
+  progressBar(); persist();
+}
+/* 输入框：边打边记，避免刷新丢失 */
+function bindInputs(root){
+  (root || document).querySelectorAll('.practice .response').forEach(el=>{
+    if (el.__bound) return;
+    el.__bound = true;
+    const q = qOf(el); if (!q) return;
+    el.addEventListener('input', ()=>{
+      state.marks = state.marks || {};
+      const r = state.marks[q.id] || {};
+      if (typeof r.correct === 'boolean') return;
+      r.value = el.value; state.marks[q.id] = r;
+      const g = el.closest('.practice').querySelector('[data-act="grade"]');
+      if (g) g.disabled = !el.value.trim();
+      persist();
+    });
+  });
+}
+function decorateCard(card){
+  const q = QM[card.id.slice(2)]; const r = (state.marks && state.marks[q.id]) || {};
+  const open = card.classList.contains('open');
+  card.querySelectorAll('.practice .opt').forEach(o=>{
+    const isKey = q.key && o.dataset.val === String(q.key).trim();
+    o.classList.toggle('right', open && !!isKey);
+    o.classList.toggle('wrong', r.correct===false && o.dataset.val===r.value && !isKey);
+  });
+}
+
+/* ---------- 自测：作答 / 判分 / 自评 / 重做 ---------- */
+function normAns(t){
+  return String(t||'').replace(/<[^>]+>/g,'').replace(/\s+/g,'')
+    .replace(/[，,。；;：:、（）()【】\[\]"'"'`]/g,'').toLowerCase();
+}
+function gradeFill(q, val){
+  const key = normAns(q.key || q.ans);
+  const v = normAns(val);
+  if (!v) return false;
+  if (v === key) return true;
+  // 多空题：允许按分隔符拆开逐段比对，顺序一致即可
+  const ks = String(q.key||q.ans).split(/[；;]/).map(normAns).filter(Boolean);
+  if (ks.length > 1){
+    const vs = String(val).split(/[；;,，]/).map(normAns).filter(Boolean);
+    return ks.length === vs.length && ks.every((k,i)=>k===vs[i]);
+  }
+  return false;
+}
+function practice(q){
+  const rec = (state.marks && state.marks[q.id]) || {};
+  const val = rec.value || '';
+  const graded = typeof rec.correct === 'boolean';
+  const lock = graded ? ' disabled' : '';
+  let h = '';
+  if (q.t==='choice' || q.t==='judge'){
+    const judge = q.t==='judge';
+    h += '<div class="opts">';
+    (judge ? ['对','错'] : q.opts).forEach((o,i)=>{
+      const key = judge ? o : 'ABCDEFGH'[i];
+      const picked = val === key;
+      const cls = 'opt' + (picked ? (graded && rec.correct===false ? ' picked wrong' : ' picked') : '');
+      h += '<button type="button" class="'+cls+'" data-act="pick" data-val="'+key+'" aria-pressed="'+picked+'"'+lock+'>' +
+           (judge ? '' : '<i class="k">'+key+'</i>') + '<span>'+o+'</span></button>';
+    });
+    h += '</div>';
+  } else {
+    const attr = ' class="response" autocomplete="off" spellcheck="false"' + (graded ? ' readonly' : '');
+    if (q.t==='fill') h += '<input type="text"'+attr+' placeholder="只填空缺部分" value="'+esc(val).replace(/"/g,'&quot;')+'">';
+    else h += '<textarea'+attr+' rows="'+(q.t==='code'?8:4)+'" placeholder="'+(q.t==='code'?'在此写代码（也可纸上作答后对照自评）':'写下要点（也可纸上作答后对照自评）')+'">'+esc(val)+'</textarea>';
+  }
+  h += '<div class="prow">';
+  if (!graded){
+    if (q.key) h += '<button class="btn" data-act="grade"'+(val?'':' disabled')+'>提交判分</button>';
+    else {
+      h += '<button class="btn" data-act="self" data-score="ok">我会，答对了</button>';
+      h += '<button class="btn" data-act="self" data-score="no">需复习</button>';
+    }
+  } else {
+    h += '<span class="fb '+(rec.correct?'ok':'no')+'">'+(rec.correct?'✓ 正确':'✗ 需复习')+'</span>';
+    h += '<button class="btn" data-act="redo">重做本题</button>';
+  }
+  h += '</div>';
+  if (!q.key) h += '<div class="hintline">简答/编程题对照下方详解自评，不自动判分。</div>';
+  return h + '</div>';
+}
+function progressBar(){
+  const el = document.getElementById('progress');
+  if (!el) return;
+  const total = state.arr.length;
+  const done = state.arr.filter(q=>state.marks[q.id] && typeof state.marks[q.id].correct==='boolean');
+  const right = done.filter(q=>state.marks[q.id].correct).length;
+  const rate = done.length ? Math.round(right*100/done.length)+'%' : '—';
+  el.innerHTML = '本组已判 <b>'+done.length+'/'+total+'</b>' +
+    '　正确 <b>'+right+'</b>　需复习 <b>'+(done.length-right)+'</b>' +
+    '<span class="rate">正确率 '+rate+'</span>';
+}
 
 /* ---------- 渲染总入口 ---------- */
 function render(){

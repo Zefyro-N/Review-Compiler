@@ -767,8 +767,9 @@ def build(subject_dir):
         },
         "kp": kps,
         "guide": guide,
+        # key：自测判分键（选择=字母、判断=对/错、填空=答案文本；简答/编程留空走自评）
         "qs": [{k: q[k] for k in ("id", "y", "paper", "t", "n", "stem", "opts", "ans",
-                                  "steps", "kp", "tip", "fam", "tag") if k in q} for q in out],
+                                  "steps", "kp", "tip", "fam", "tag", "key") if k in q} for q in out],
     }
 
     tpl_path = os.path.join(subject_dir, "template.html")
@@ -806,6 +807,9 @@ def build(subject_dir):
         print("已剔除「题干不清」占位条目 %d 条：%s" % (len(dropped), "、".join(dropped[:20])))
     print("题型：", dict(Counter(q["t"] for q in out)))
     print("来源：", years)
+    n_key = sum(1 for q in out if q.get("key"))
+    if n_key:
+        print("自测：%d/%d 题可自动判分（选择/判断/填空），其余按自评" % (n_key, len(out)))
     print("知识点 %d 个；名词 %d 条；同型题族 %d 个（最大一族 %d 题）"
           % (len(kps), len(terms), len(fams), max([f["n"] for f in fams] or [0])))
     if guide:
