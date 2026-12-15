@@ -13,6 +13,18 @@ updated: "2026-11-27"
 > 它同时是一套**内容标准**：什么算一道合格的题、详解该多长、答案怎么复核、交付前查什么。
 > 首次产出与验收标准来自线性代数题库（538 题 / 23 份期末卷 / 36 知识点 / 85 名词），性能与排版基线见 `references/performance-baseline.md`（随 skill 附带：`references/` 下有性能基线、内容标准、踩坑记录、线性代数案例）。
 
+## assets 目录速查（哪些通用、哪些专用）
+
+| 文件 | 归属 | 用途 |
+| --- | --- | --- |
+| `build.py` / `template.html` | 通用 | 构建器与页面模板，改这两个要同时回归四个科目 |
+| `schema.md` | 通用 | 数据契约（bank/guide/terms/data_kp/key） |
+| `verify.py` | 通用 | 结构 + 代码编译门禁 |
+| `audit.py` / `audit_in_page.js` / `shot.js` / `verify_copy.js` | 通用 | 静态审计、页面审计、截图与剪贴板验证 |
+| `checklist.md` / `new_subject.py` | 通用 | 交付检查清单、新科目脚手架 |
+| `find_figs.py` / `find_figs_ink.py` | **科目专用（物理/图文卷）** | 从 PDF 页面按绘图指令或墨迹定位配图 |
+| `katex/` | 通用 | 离线 KaTeX 资源（CSS/JS/字体） |
+
 ## 可选：考点精讲讲义
 
 除题库外可加 `guide/g*.py`（每章导出 `CH = {id,title,kp,sec,body}`），构建后成为第 4 个入口「考点精讲」：
